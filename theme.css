@@ -1,0 +1,88 @@
+/* The one theme file. Every colour on the page comes from here.
+   Three palettes; "chart" is the default (a sea chart: paper, ink, a red course line).
+   Pick another with ?palette=night or ?palette=storm. */
+
+:root,
+[data-palette="chart"] {
+  --bg: #f3ead6;
+  --panel: #fbf6ea;
+  --panel-2: #efe4cb;
+  --ink: #1d2733;
+  --muted: #5d6670;
+  --line: #c9b994;
+  --accent: #b5321f;      /* the course line: routes and buttons */
+  --accent-ink: #ffffff;
+  --sea: #2c6a8f;
+  --node: #fffdf6;
+  --node-line: #8e7f5c;
+  --edge: #8f8263;
+  --end: #2f7a4f;
+  --start: #2c6a8f;
+  --focus: #e0a100;
+  /* finding colours (each also has its own icon) */
+  --k-unreachable: #5f6f82;
+  --k-trap: #c0392b;
+  --k-dead_stop: #d35400;
+  --k-broken_link: #8a5a2b;
+  --k-fact_never_set: #9a7400;
+  --k-fact_skipped: #127a7a;
+  --k-gate_lock: #2b55a3;
+  --font: "Georgia", "Iowan Old Style", "Palatino Linotype", serif;
+  --font-ui: system-ui, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --radius: 6px;
+}
+
+[data-palette="night"] {
+  --bg: #0e1a2b;
+  --panel: #14243a;
+  --panel-2: #1b3150;
+  --ink: #e9eef5;
+  --muted: #9fb0c4;
+  --line: #2c4566;
+  --accent: #ffb547;
+  --accent-ink: #1a1405;
+  --sea: #4fb3c8;
+  --node: #183050;
+  --node-line: #4a6890;
+  --edge: #5a7aa0;
+  --end: #6fd39b;
+  --start: #4fb3c8;
+  --focus: #ffd27a;
+  --k-unreachable: #8796a8;
+  --k-trap: #ff6b6b;
+  --k-dead_stop: #ff9f43;
+  --k-broken_link: #d9a066;
+  --k-fact_never_set: #f4d35e;
+  --k-fact_skipped: #4fd1c5;
+  --k-gate_lock: #7aa7ff;
+  --font: system-ui, "Segoe UI", Roboto, sans-serif;
+  --radius: 10px;
+}
+
+[data-palette="storm"] {
+  --bg: #e9edf0;
+  --panel: #ffffff;
+  --panel-2: #dde3e8;
+  --ink: #16202a;
+  --muted: #56636f;
+  --line: #b9c4cd;
+  --accent: #e8590c;
+  --accent-ink: #ffffff;
+  --sea: #0b7285;
+  --node: #ffffff;
+  --node-line: #7b8a97;
+  --edge: #8795a1;
+  --end: #2b8a3e;
+  --start: #0b7285;
+  --focus: #fab005;
+  --k-unreachable: #6c7a89;
+  --k-trap: #c92a2a;
+  --k-dead_stop: #e8590c;
+  --k-broken_link: #8d6e63;
+  --k-fact_never_set: #b08900;
+  --k-fact_skipped: #0c8599;
+  --k-gate_lock: #364fc7;
+  --font: system-ui, "Segoe UI", Roboto, sans-serif;
+  --radius: 2px;
+}

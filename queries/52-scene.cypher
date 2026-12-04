@@ -1,0 +1,2 @@
+// One scene with its text, the facts it sets and the choices it offers. (parameter $scene)
+MATCH (s:Scene {name: $scene}) OPTIONAL MATCH (s)-[:SETS]->(f:Fact) WITH s, collect(f.name) AS sets OPTIONAL MATCH (s)-[r:LEADS_TO]->(t:Scene) RETURN coalesce(s.title, s.name) AS title, s.body AS body, coalesce(s.ending, false) AS ending, sets, collect({choice: coalesce(r.choice, t.title, t.name), target: t.name, needs: coalesce(r.needs, []), missing: t.body IS NULL}) AS choices;
