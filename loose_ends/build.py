@@ -28,7 +28,7 @@ def build(store: str, rl: str, seed: str, play_rl: str | None = None) -> None:
             graph.run_script(conn, text)
             states = checks.play(conn)
     # The page reads the same query files as text.
-    web_q = os.path.join(os.path.dirname(seed), 'queries')
+    web_q = os.path.join(graph.ROOT, 'web', 'public', 'queries')
     os.makedirs(web_q, exist_ok=True)
     names = sorted(f for f in os.listdir(graph.QUERIES) if f.endswith('.cypher'))
     for f in os.listdir(web_q):

@@ -1,26 +1,34 @@
 # Questions an agent can ask
 
-Start Relate's MCP server on the store, read only:
+Start Relate's MCP server on the play store, read only:
 
 ```bash
-relate serve --mcp stdio --database store/harbour.rl --read-only
+relate serve --mcp stdio --database store/harbour-play.rl --read-only
 ```
 
-It offers two tools: `get_schema` and `read_cypher` (a statement and its parameters). An agent that is asked to add a
-branch to the story can ask these questions first. Each one is a file in `queries/`, and `tests/test_mcp.py` asks all
-five through the real server.
+`store/harbour-play.rl` holds the story and its 803 reader states (a reader state is a scene plus the facts a reader
+holds there; `python -m loose_ends build` makes it). So every question below runs read only, with no code of ours.
+The server offers two tools: `get_schema` and `read_cypher` (a statement and its parameters). Each question is a file
+in `queries/`, and `tests/test_mcp.py` asks every one of them through the real server and checks the answer below.
+
+An agent asked to add a branch to the story can ask these first:
 
 | Question | File | Parameters | Answer on the demo story |
 | --- | --- | --- | --- |
-| Which choices lead into this scene, and from where? | [`34-leads-into.cypher`](../queries/34-leads-into.cypher) | `{"scene": "boathouse"}` | from `net-shed` and from `slipway` |
-| Which facts does the shortest route to this scene set? | [`35-facts-on-route.cypher`](../queries/35-facts-on-route.cypher) | `{"scene": "gallery"}` | only `boat_count` (set at the start): the route never meets `keeper_name` |
-| Which scenes set this fact? | [`36-fact-setters.cypher`](../queries/36-fact-setters.cypher) | `{"fact": "keeper_name"}` | `cottage` |
-| Which scenes can no reader reach? | [`20-unreachable.cypher`](../queries/20-unreachable.cypher) | none | `old-letter`, `smugglers-cove` |
-| What is the shortest route to each ending? | [`40-routes-to-endings.cypher`](../queries/40-routes-to-endings.cypher) | none | 3 routes, 6 to 13 scenes long |
+| Which choices lead into this scene, and from where? | [`34-leads-into`](../queries/34-leads-into.cypher) | `{"scene": "boathouse"}` | from `net-shed` and from `slipway` |
+| On the shortest route a reader can take here, which facts do they hold? | [`35-facts-on-route`](../queries/35-facts-on-route.cypher) | `{"scene": "gallery"}` | only `boat_count` |
+| Can a reader arrive here without this fact? | [`38-arrive-without`](../queries/38-arrive-without.cypher) | `{"scene": "gallery", "fact": "keeper_name"}` | yes, after 8 choices |
+| What is the shortest route a reader can take here? | [`30-route`](../queries/30-route.cypher) | `{"scene": "gallery"}` | 9 scenes from `dock`, holding `boat_count` |
+| Which scenes set this fact? | [`36-fact-setters`](../queries/36-fact-setters.cypher) | `{"fact": "keeper_name"}` | `cottage` |
+| Which scenes does no link reach? | [`20-unreachable`](../queries/20-unreachable.cypher) | none | `old-letter`, `smugglers-cove` |
+| Which scenes do links reach, but no reader can enter? | [`27-locked-out`](../queries/27-locked-out.cypher) | none | `ferry`, `ferry-deck` |
+| Which scenes trap the reader? | [`21-traps`](../queries/21-traps.cypher) | none | `fog-1`, `fog-2`, `fog-3` |
+| Where can every way out be shut? | [`26-gates`](../queries/26-gates.cypher) | none | `boathouse`, missing `has_oar` |
+| Which lines use a fact a reader can arrive without? | [`25-assumed-facts`](../queries/25-assumed-facts.cypher) | none | `gallery`, `keeper_name` |
+| What is the shortest playable route to each ending? | [`40-routes-to-endings`](../queries/40-routes-to-endings.cypher) | none | 3 routes; the one to `ending-relit` passes `oil-store` before `fill-lamp` |
 
-So before writing a new line in `gallery` that names the keeper, the agent sees that the shortest route there never
-passes `cottage`, the only scene that sets `keeper_name`.
+So before writing a new line in `gallery` that names the keeper, the agent learns that a reader can arrive there
+holding only `boat_count`, and that only `cottage` sets `keeper_name`.
 
-The server is read only. The checks that mark sets with labels (`21-traps`) or delete inside a transaction
-(`31-remove-setters`, `32-cut-scene`) need a store that can be written: use the Python CLI for those
-(`python -m loose_ends check`, `python -m loose_ends whatif ...`).
+The server is read only, so a "what if" (cut a scene, or stop a fact being set) needs a store it can write. Use the
+CLI for those: `python -m loose_ends whatif cut <scene>` and `python -m loose_ends whatif without-fact <fact>`.

@@ -1,4 +1,4 @@
-"""Write story/harbour-fixed.twee: the demo story with each planted fault repaired, one edit per fault."""
+"""Write story/harbour-fixed.twee: the demo story with its planted faults repaired by 8 edits."""
 import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

@@ -7,7 +7,8 @@ dark while the fishing boats are still out. 73 scenes (72 written, 1 named by a 
 choices, 3 endings. All ages. The town, the people and the places are made up. No real person, brand or place is in
 it. It is under the same MIT licence as the code.
 
-It holds 10 planted faults, listed in `tests/planted.json`:
+It holds 10 planted faults. They give the 12 loose ends listed in `tests/planted.json`, because the missing permit
+also locks a reader out of the 2 ferry scenes:
 
 | Fault | Where |
 | --- | --- |
@@ -15,12 +16,12 @@ It holds 10 planted faults, listed in `tests/planted.json`:
 | 1 loop with no way out (3 traps) | `fog-1`, `fog-2`, `fog-3` |
 | 1 dead stop | `old-pier` |
 | 1 broken link | `market` offers `fishmonger`, which was never written |
-| 1 fact never set | `ferry-office` needs `$has_permit` |
-| 1 fact a route can skip | `gallery` prints `$keeper_name`; only `cottage` sets it |
-| 1 gate that can lock the reader in | `boathouse` only offers a choice that needs `$has_oar`; `slipway` leads in without it |
+| 1 fact never set | `ferry-office` needs `$has_permit`, so `ferry` and `ferry-deck` are locked out |
+| 1 fact a reader can arrive without | `gallery` prints `$keeper_name`; only `cottage` sets it |
+| 1 gate that can shut the reader in | `boathouse` only offers a choice that needs `$has_oar`; `slipway` leads in without it |
 
-`story/harbour-fixed.twee` is the same story with each fault repaired, made by `tools/make_fixed.py` (one edit per
-fault). Its store, `store/harbour-fixed/`, has 0 loose ends.
+`story/harbour-fixed.twee` is the same story repaired by the 8 edits in `tools/make_fixed.py` (one new choice
+repairs all 3 fog traps). Its store, `store/harbour-fixed/`, has 0 loose ends.
 
 ## How the stores are made
 
@@ -31,7 +32,8 @@ python -m loose_ends build
 ```
 
 The importer writes the graph through Cypher. Relate's markdown codec writes the notes. `build` reads the notes
-folder and writes `store/harbour.rl` and `web/public/seed.cypher`.
+folder and writes `store/harbour.rl`, `store/harbour-play.rl` (the same graph plus its reader states) and
+`web/public/seed.cypher`.
 
 ## Formats and sources
 
