@@ -143,7 +143,7 @@ def detail(f: dict) -> str:
         return ('The text uses $' + f['fact'] + ', but a reader can arrive here without passing ' +
                 ', '.join(f.get('set_by', [])) + ', the only scene that sets it.')
     if k == 'gate_lock':
-        return ('A reader can arrive here without ' + ', '.join('$' + x for x in (f['fact'] or '').split(', ') if x) +
+        return ('A reader can arrive here without ' + ' or '.join('$' + x for x in (f['fact'] or '').split(', ') if x) +
                 ', and then every choice is shut.')
     return ''
 

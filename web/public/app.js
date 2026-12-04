@@ -52,7 +52,7 @@ function detail(f) {
     case 'broken_link': return `Chosen from ${f.from.join(', ')}, but this scene was never written.`;
     case 'fact_never_set': return `Used at ${[...f.needed_at, ...f.assumed_at].join(', ')}, but no scene sets it.`;
     case 'fact_skipped': return `The text uses $${f.fact}, but a reader can arrive here without passing ${f.set_by.join(', ')}, the only scene that sets it.`;
-    case 'gate_lock': return `A reader can arrive here without ${dollars((f.fact || '').split(', ').filter(Boolean))}, and then every choice is shut.`;
+    case 'gate_lock': return `A reader can arrive here without ${(f.fact || '').split(', ').filter(Boolean).map((x) => '$' + x).join(' or ')}, and then every choice is shut.`;
     default: return '';
   }
 }

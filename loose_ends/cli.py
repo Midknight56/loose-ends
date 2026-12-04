@@ -28,8 +28,12 @@ def cmd_import(a):
           f'{len(rows["facts"])} facts, start "{st.start}"')
     if rows['missing']:
         print(f'{len(rows["missing"])} choice target(s) were never written: {", ".join(rows["missing"])}')
-    names = ', '.join(f'{k} x{v}' for k, v in sorted(st.unread_names.items()))
-    print(f'{st.unread_macros} macros were not read' + (f' ({names})' if names else ''))
+    if st.unread_macros:
+        print(f'{st.unread_macros} macros or branches were not read; the checks do not see what they do:')
+        for k, v in sorted(st.unread_names.items(), key=lambda kv: (-kv[1], kv[0])):
+            print(f'  {k} x{v}')
+    else:
+        print('every macro and branch was read')
     print(f'wrote {a.to}')
     return 0
 
@@ -50,7 +54,7 @@ def cmd_check(a):
         conn = graph.load_memory(a.store)
         c = conn.execute(graph.query_text('41-counts')).fetchall()[0]
         conn.close()
-        print(f'{len(fs)} loose ends in {c["scenes"]} scenes')
+        print(f'{len(fs)} loose end{"" if len(fs) == 1 else "s"} in {c["scenes"]} scenes')
         if fs:
             rows = [[checks.LABEL[f['kind']], f['scene'] or '$' + f['fact'], checks.detail(f), _route_text(f['route'])] for f in fs]
             print(_table(rows, ['finding', 'scene or fact', 'why', 'proof route']))
