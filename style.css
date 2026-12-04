@@ -34,6 +34,9 @@ button.quiet { background: var(--panel-2); color: var(--ink); border: 1px solid 
   padding: 8px 14px; border: 2px solid var(--accent); border-radius: var(--radius); background: var(--node);
 }
 .counter small { display: block; font: 400 13px/1.3 var(--font-ui); color: var(--muted); }
+.counter small.partial { color: var(--k-trap); font-weight: 700; }
+.readcopy { margin: 4px 0; font: 600 13px/1.4 var(--font-ui); color: var(--k-stuck_visit); }
+.readcopy:empty { display: none; }
 
 /* layout */
 .layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); gap: 16px; padding: 16px 20px; }

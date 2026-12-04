@@ -34,8 +34,8 @@ export function parseLink(inner) {
   if (inner.includes('->')) { const i = inner.lastIndexOf('->'); text = inner.slice(0, i); target = inner.slice(i + 2); }
   else if (inner.includes('<-')) { const i = inner.indexOf('<-'); target = inner.slice(0, i); text = inner.slice(i + 2); }
   else if (inner.includes('|')) { const i = inner.indexOf('|'); text = inner.slice(0, i); target = inner.slice(i + 1); }
-  else return { target: inner.trim(), text: null, needs: [] };
-  return { target: target.trim(), text: text.trim(), needs: [] };
+  else return { target: inner.trim(), text: null, needs: [], blocks: [] };
+  return { target: target.trim(), text: text.trim(), needs: [], blocks: [] };
 }
 
 function harloweClose(text, openAt) {
@@ -59,24 +59,45 @@ export function readCondition(cond) {
 
 const count = (unread, name) => { unread[name] = (unread[name] || 0) + 1; };
 
-function setsOf(args, pattern, unread, label) {
+const SUGAR_SET = /^\s*\$([A-Za-z_]\w*)\s*(?:to\b|=(?!=))\s*([\s\S]+?)\s*$/;
+const HARLOWE_SET = /^\s*\$([A-Za-z_]\w*)\s+to\b\s*([\s\S]+?)\s*$/;
+const HARLOWE_PUT = /^\s*([\s\S]+?)\s+into\s+\$([A-Za-z_]\w*)\s*$/;
+
+// The facts one set macro turns on. Every piece in another form is counted, never skipped in silence.
+function setVars(args, pattern, label, unread, put = false) {
   const out = [];
-  for (const m of args.matchAll(pattern)) {
-    if (FALSE.test(m[2].split(';')[0].split(',')[0])) count(unread, label + ' to false (read as no change)');
-    else out.push(m[1]);
+  for (const piece of args.split(/[,;]/)) {
+    if (!piece.trim()) continue;
+    const m = piece.match(pattern);
+    if (!m) { count(unread, label + ' in a form not read'); continue; }
+    const [value, v] = put ? [m[1], m[2]] : [m[2], m[1]];
+    if (FALSE.test(value)) count(unread, label + ' to false (read as no change)');
+    else out.push(v);
   }
   return out;
 }
 
-const uniq = (xs) => [...new Set(xs)];
+// needs and blocks of one branch: its own condition, and every earlier branch of the chain false.
+function branch(chain, cond, label, unread) {
+  const blocks = [];
+  for (const p of chain) {
+    if (p === null) continue;
+    if (p.length === 1) { if (!blocks.includes(p[0])) blocks.push(p[0]); }
+    else if (p.length > 1) count(unread, label + ' after a condition with "and" (read as if the earlier branch were false)');
+  }
+  return [[...(cond || [])], blocks];
+}
+
 const wordCount = (s) => (s.match(/[A-Za-z0-9']+/g) || []).length;
 
 function readScene(name, tags, source, unread) {
-  const sc = { name, tags, source, choices: [], sets: [], assumes: [], words: 0 };
-  const spans = [];
+  const sc = { name, tags, source, choices: [], sets: [], assumes: [], words: 0, unread: {} };
+  const mine = {};
+  const spans = []; // [start, end, needs, blocks]
+  const setsAt = []; // [pos, fact]
   const condFacts = (args, label) => {
     const facts = readCondition(args);
-    if (facts === null) { count(unread, label + ' condition not read (its links read as always open)'); return []; }
+    if (facts === null) count(mine, label + ' condition not read (its links read as always open)');
     return facts;
   };
   const stack = [];
@@ -84,53 +105,87 @@ function readScene(name, tags, source, unread) {
     const mac = m[1].toLowerCase();
     const args = m[2];
     const end = m.index + m[0].length;
-    if (mac === 'set') sc.sets.push(...setsOf(args, /\$([A-Za-z_]\w*)\s*(?:to\b|=)\s*([^;,>]*)/g, unread, '<<set>>'));
-    else if (mac === 'if') stack.push([end, condFacts(args, '<<if>>')]);
-    else if ((mac === 'else' || mac === 'elseif') && stack.length) {
-      const [start, facts] = stack.pop();
-      spans.push([start, m.index, facts]);
-      if (mac === 'elseif') stack.push([end, condFacts(args, '<<elseif>>')]);
-      else { count(unread, '<<else>> branch (read as always open)'); stack.push([end, []]); }
+    if (mac === 'set') for (const v of setVars(args, SUGAR_SET, '<<set>>', mine)) setsAt.push([m.index, v]);
+    else if (mac === 'if') {
+      const c = condFacts(args, '<<if>>');
+      stack.push({ start: end, needs: [...(c || [])], blocks: [], chain: [c] });
+    } else if ((mac === 'else' || mac === 'elseif') && stack.length) {
+      const fr = stack.pop();
+      spans.push([fr.start, m.index, fr.needs, fr.blocks]);
+      const c = mac === 'elseif' ? condFacts(args, '<<elseif>>') : [];
+      const [needs, blocks] = branch(fr.chain, c, '<<' + mac + '>>', mine);
+      stack.push({ start: end, needs, blocks, chain: [...fr.chain, c] });
     } else if ((mac === '/if' || mac === 'endif') && stack.length) {
-      const [start, facts] = stack.pop();
-      spans.push([start, m.index, facts]);
+      const fr = stack.pop();
+      spans.push([fr.start, m.index, fr.needs, fr.blocks]);
     }
-    if (!READ_SUGAR.has(mac)) count(unread, mac);
+    if (!READ_SUGAR.has(mac)) count(mine, mac);
   }
+  for (const fr of stack) spans.push([fr.start, source.length, fr.needs, fr.blocks]);
+  const hooks = new Map(); // index of a conditional hook's closing ']' -> its chain
   for (const m of source.matchAll(HARLOWE)) {
     const mac = m[1];
     const after = m.index + m[0].length;
     const close = source.indexOf(')', after);
     const args = source.slice(after, close >= 0 ? close : source.length);
-    if (mac === 'set') sc.sets.push(...setsOf(args, /\$([A-Za-z_]\w*)\s*to\b\s*([^,)]*)/g, unread, '(set:)'));
-    else if (mac === 'put') {
-      for (const p of args.matchAll(/(.*?)\binto\s+\$([A-Za-z_]\w*)/g)) {
-        if (FALSE.test(p[1])) count(unread, '(put:) to false (read as no change)');
-        else sc.sets.push(p[2]);
-      }
-    } else if (['if', 'else-if', 'elseif', 'else'].includes(mac) && close >= 0) {
+    if (mac === 'set') for (const v of setVars(args, HARLOWE_SET, '(set:)', mine)) setsAt.push([m.index, v]);
+    else if (mac === 'put') for (const v of setVars(args, HARLOWE_PUT, '(put:)', mine, true)) setsAt.push([m.index, v]);
+    else if (['if', 'else-if', 'elseif', 'else'].includes(mac) && close >= 0) {
       let j = close + 1;
       while (j < source.length && source[j] === ' ') j++;
       if (j < source.length && source[j] === '[' && !source.startsWith('[[', j)) {
-        let facts;
-        if (mac === 'else') { count(unread, '(else:) branch (read as always open)'); facts = []; }
-        else facts = condFacts(args, '(' + mac + ':)');
-        spans.push([j, harloweClose(source, j), facts]);
+        const end = harloweClose(source, j);
+        let needs, blocks, chain;
+        if (mac === 'if') {
+          const c = condFacts(args, '(if:)');
+          needs = [...(c || [])]; blocks = []; chain = [c];
+        } else {
+          const c = mac !== 'else' ? condFacts(args, '(' + mac + ':)') : [];
+          let k = m.index - 1;
+          while (k >= 0 && /\s/.test(source[k])) k--;
+          const prev = hooks.get(k);
+          if (prev === undefined) {
+            count(mine, '(' + mac + ':) not right after an (if:) hook (read as always open)');
+            needs = [...(c || [])]; blocks = []; chain = [c];
+          } else {
+            [needs, blocks] = branch(prev, c, '(' + mac + ':)', mine);
+            chain = [...prev, c];
+          }
+        }
+        hooks.set(end, chain);
+        spans.push([j, end, needs, blocks]);
       }
     }
-    if (!READ_HARLOWE.has(mac)) count(unread, '(' + mac + ':)');
+    if (!READ_HARLOWE.has(mac)) count(mine, '(' + mac + ':)');
   }
+  const condAt = (pos) => {
+    const needs = [], blocks = [];
+    for (const [a, b, n, bl] of spans) {
+      if (a <= pos && pos < b) {
+        for (const f of n) if (!needs.includes(f)) needs.push(f);
+        for (const f of bl) if (!blocks.includes(f)) blocks.push(f);
+      }
+    }
+    return [needs, blocks];
+  };
   for (const m of source.matchAll(LINK)) {
     const ch = parseLink(m[1]);
-    for (const [a, b, facts] of spans) if (a <= m.index && m.index < b) for (const f of facts) if (!ch.needs.includes(f)) ch.needs.push(f);
+    [ch.needs, ch.blocks] = condAt(m.index);
     sc.choices.push(ch);
+  }
+  const seen = new Set();
+  for (const [pos, v] of setsAt) {
+    const [needs, blocks] = condAt(pos);
+    const key = JSON.stringify([v, needs, blocks]);
+    if (!seen.has(key)) { seen.add(key); sc.sets.push({ name: v, needs, blocks }); }
   }
   let prose = source.replace(SUGAR, ' ');
   prose = prose.replace(/\([a-z][a-z0-9-]*:[^)]*\)/g, ' ');
   const noLinks = prose.replace(LINK, ' ');
   for (const m of noLinks.matchAll(VAR)) if (!sc.assumes.includes(m[1])) sc.assumes.push(m[1]);
-  sc.sets = uniq(sc.sets);
   sc.words = wordCount(noLinks.replace(VAR, ''));
+  sc.unread = mine;
+  for (const [k, v] of Object.entries(mine)) unread[k] = (unread[k] || 0) + v;
   return sc;
 }
 
@@ -174,15 +229,24 @@ export function storyRows(story) {
     if (s.tags.includes('ending')) row.ending = true;
     const extra = s.tags.filter((t) => t !== 'ending');
     if (extra.length) row.tags = extra;
+    if (Object.keys(s.unread).length) row.unread = Object.keys(s.unread).sort();
     scenes.push(row);
-    for (const f of s.sets) { facts.add(f); sets.push({ s: s.name, f }); }
+    for (const st of s.sets) {
+      facts.add(st.name);
+      [...st.needs, ...st.blocks].forEach((f) => facts.add(f));
+      const p = {};
+      if (st.needs.length) p.needs = st.needs;
+      if (st.blocks.length) p.blocks = st.blocks;
+      sets.push({ s: s.name, f: st.name, p });
+    }
     for (const f of s.assumes) { facts.add(f); assumes.push({ s: s.name, f }); }
     for (const c of s.choices) {
-      c.needs.forEach((f) => facts.add(f));
-      if (c.text === null && !c.needs.length) bare.push({ a: s.name, b: c.target });
+      [...c.needs, ...c.blocks].forEach((f) => facts.add(f));
+      if (c.text === null && !c.needs.length && !c.blocks.length) bare.push({ a: s.name, b: c.target });
       else {
         const p = { choice: c.text !== null ? c.text : titleOf(c.target) };
         if (c.needs.length) p.needs = c.needs;
+        if (c.blocks.length) p.blocks = c.blocks;
         links.push({ a: s.name, b: c.target, p });
       }
     }
@@ -214,7 +278,7 @@ export function seedScript(rows) {
   if (rows.scenes.length) out.push(`UNWIND ${lit(rows.scenes)} AS r CREATE (n:Scene) SET n = r;`);
   if (rows.missing.length) out.push(`UNWIND ${lit(rows.missing)} AS name CREATE (:Scene {name: name});`);
   if (rows.facts.length) out.push(`UNWIND ${lit(rows.facts)} AS name CREATE (:Fact {name: name});`);
-  if (rows.sets.length) out.push(`UNWIND ${lit(rows.sets)} AS r MATCH (s:Scene {name: r.s}) MATCH (f:Fact {name: r.f}) CREATE (s)-[:SETS]->(f);`);
+  if (rows.sets.length) out.push(`UNWIND ${lit(rows.sets)} AS r MATCH (s:Scene {name: r.s}) MATCH (f:Fact {name: r.f}) CREATE (s)-[x:SETS]->(f) SET x = r.p;`);
   if (rows.assumes.length) out.push(`UNWIND ${lit(rows.assumes)} AS r MATCH (s:Scene {name: r.s}) MATCH (f:Fact {name: r.f}) CREATE (s)-[:ASSUMES]->(f);`);
   if (rows.links.length) out.push(`UNWIND ${lit(rows.links)} AS r MATCH (a:Scene {name: r.a}) MATCH (b:Scene {name: r.b}) CREATE (a)-[x:LEADS_TO]->(b) SET x = r.p;`);
   if (rows.bare.length) out.push(`UNWIND ${lit(rows.bare)} AS r MATCH (a:Scene {name: r.a}) MATCH (b:Scene {name: r.b}) CREATE (a)-[:LEADS_TO]->(b);`);
