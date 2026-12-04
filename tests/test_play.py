@@ -189,3 +189,26 @@ def test_whatif_routes_are_playable_in_the_edited_copy_only():
             conn.autocommit = True
     finally:
         conn.close()
+
+
+def test_the_demo_numbers_quoted_in_the_readme():
+    """803 reader states, 1,112 steps, the step statement run 25 times (the last adds nothing), and the cut of
+    lighthouse-door split as 14 unreachable scenes, 5 traps and 2 dead stops."""
+    from collections import Counter
+    conn = graph.load_memory(NOTES)
+    runs = []
+    real = checks.q
+    checks.q = lambda c, name, *a: (runs.append(name), real(c, name, *a))[1]
+    try:
+        conn.autocommit = False
+        assert checks.play(conn) == 803
+        assert conn.execute('MATCH (:State)-[s:STEP]->(:State) RETURN count(s) AS n').fetchall()[0]['n'] == 1112
+        assert runs.count('61-play-step') == 25
+        conn.rollback()
+        conn.autocommit = True
+        before = set(checks.summary(checks.run(conn)))
+        cut = [f for f in checks.summary(checks.run(conn, pre=[('32-cut-scene', {'scene': 'lighthouse-door'})])) if f not in before]
+        assert Counter(k for k, _, _ in cut) == {'unreachable': 14, 'trap': 5, 'dead_stop': 2}
+    finally:
+        checks.q = real
+        conn.close()

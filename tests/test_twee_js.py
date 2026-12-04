@@ -14,7 +14,7 @@ FILES = ['tests/fixtures/links.twee', 'tests/fixtures/conditions.twee', 'tests/f
          'tests/fixtures/two-exits.twee', 'tests/fixtures/branch-order.twee', 'tests/fixtures/else-chain.twee',
          'tests/fixtures/cond-set.twee', 'tests/fixtures/key-loop.twee', 'tests/fixtures/computed-gate.twee',
          'tests/fixtures/guarded-prose.twee', 'tests/fixtures/set-values.twee', 'tests/fixtures/chain-set.twee',
-         'tests/fixtures/printed-under-other.twee', 'story/harbour.twee', 'story/harbour-fixed.twee']
+         'tests/fixtures/printed-under-other.twee', 'tests/fixtures/no-hook.twee', 'story/harbour.twee', 'story/harbour-fixed.twee']
 
 
 @pytest.mark.parametrize('name', FILES)

@@ -186,3 +186,8 @@ def test_what_if_on_a_partial_check_says_so(tmp_path):
     assert run_cli('import', os.path.join(FIX, 'two-exits.twee'), '--to', full).returncode == 0
     r = run_cli('whatif', 'cut', 'Smith', '--store', full)
     assert r.returncode == 1 and 'PARTIAL' not in r.stdout, r.stdout + r.stderr
+
+
+def test_a_harlowe_condition_with_no_hook_after_it_is_listed():
+    st = twee.parse(':: Start\n(if: $a) the hook is missing\n[[End]]\n\n:: End [ending]\nEnd.\n')
+    assert scene(st, 'Start').unread == {'(if:) with no hook right after it (read as no condition)': 1}

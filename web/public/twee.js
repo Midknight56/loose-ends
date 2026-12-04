@@ -158,8 +158,8 @@ function readScene(name, tags, source, unread) {
         }
         hooks.set(end, chain);
         spans.push([j, end, needs, blocks]);
-      }
-    }
+      } else count(mine, '(' + mac + ':) with no hook right after it (read as no condition)');
+    } else if (['if', 'else-if', 'elseif', 'else'].includes(mac)) count(mine, '(' + mac + ':) with no hook right after it (read as no condition)');
     if (!READ_HARLOWE.has(mac)) count(mine, '(' + mac + ':)');
   }
   const condAt = (pos) => {

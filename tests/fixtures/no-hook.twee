@@ -1,0 +1,13 @@
+:: StoryTitle
+No hook
+
+:: StoryData
+{"ifid":"2C4E6A8B-1D3F-4B5A-9C7E-8F6A4B2C0D19","format":"Harlowe","start":"Start"}
+
+:: Start
+(if: $a) the hook is missing
+(else:) and so is this one
+[[End]]
+
+:: End [ending]
+End.

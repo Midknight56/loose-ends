@@ -266,6 +266,10 @@ def read_scene(name: str, tags: list[str], source: str, unread: dict[str, int]) 
                         chain = prev + [c]
                 hooks[end] = chain
                 spans.append((j, end, needs, blocks))
+            else:
+                _count(mine, '(' + mac + ':) with no hook right after it (read as no condition)')
+        elif mac in ('if', 'else-if', 'elseif', 'else'):
+            _count(mine, '(' + mac + ':) with no hook right after it (read as no condition)')
         if mac not in READ_HARLOWE:
             _count(mine, '(' + mac + ':)')
 
