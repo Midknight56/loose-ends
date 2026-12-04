@@ -105,3 +105,72 @@ def test_build_takes_bare_file_names(tmp_path, monkeypatch):
     build(store, 'story.rl', 'story.cypher', 'story-play.rl')
     for f in ('story.rl', 'story.cypher', 'story-play.rl'):
         assert (tmp_path / f).exists(), f
+
+
+def scene(st, name):
+    return next(s for s in st.scenes if s.name == name)
+
+
+def test_only_plain_true_values_set_a_fact():
+    """true, a non-zero number or a non-empty string sets the fact. Anything computed or false does not, and is listed."""
+    sc = scene(parse('set-values.twee'), 'Start')
+    assert [x.name for x in sc.sets] == ['t', 'n', 'm', 's', 'q', 'h', 'p']
+    assert sc.unread == {
+        '<<set>> to false (read as no change)': 3,
+        '<<set>> to a computed value (read as no change)': 3,
+        '(set:) to a computed value (read as no change)': 1,
+        '(put:) to a computed value (read as no change)': 1,
+    }
+
+
+def test_a_computed_value_is_not_a_set_and_the_check_is_partial(tmp_path):
+    """The runner's story: $key is set to 1 - 1, which is 0, so the only exit stays shut."""
+    st = parse('computed-gate.twee')
+    assert scene(st, 'Start').sets == []
+    assert scene(st, 'Start').unread == {'<<set>> to a computed value (read as no change)': 1}
+    store = str(tmp_path / 's')
+    assert run_cli('import', os.path.join(FIX, 'computed-gate.twee'), '--to', store).returncode == 0
+    r = run_cli('check', store)
+    assert r.returncode == 3, r.stdout + r.stderr
+    assert 'Start: <<set>> to a computed value' in r.stdout
+    assert '0 loose ends' not in r.stdout
+
+
+def test_a_fact_printed_inside_its_own_condition_is_never_missing(tmp_path):
+    """The runner's story: $keeper is printed only inside <<if $keeper>>, so no reader sees it without the fact."""
+    st = parse('guarded-prose.twee')
+    assert [(a.name, a.needs, a.blocks) for a in scene(st, 'Gallery').assumes] == [('keeper', ['keeper'], [])]
+    conn = graph.memory_from_story(st)
+    try:
+        assert checks.summary(checks.run(conn)) == []
+    finally:
+        conn.close()
+    store = str(tmp_path / 's')
+    assert run_cli('import', os.path.join(FIX, 'guarded-prose.twee'), '--to', store).returncode == 0
+    r = run_cli('check', store)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_a_fact_printed_under_another_condition_is_missing_when_that_line_shows():
+    st = parse('printed-under-other.twee')
+    assert [(a.name, a.needs, a.blocks) for a in scene(st, 'Hall').assumes] == [('keeper', ['lamp'], []), ('keeper', ['keeper'], [])]
+    conn = graph.memory_from_story(st)
+    try:
+        fs = checks.run(conn)
+        assert checks.summary(fs) == [('fact_skipped', 'Hall', 'keeper')]
+        assert fs[0]['route'] == ['Start', 'Hall']
+    finally:
+        conn.close()
+
+
+def test_a_set_whose_condition_is_set_in_the_same_passage_is_read_on_arrival_and_listed():
+    """One rule for the CLI, the page and the database: a set's condition is read against the facts held on arrival
+    plus the passage's plain sets. A condition on another conditional set of the same passage is listed."""
+    sc = scene(parse('chain-set.twee'), 'Room')
+    assert [(x.name, x.needs, x.blocks) for x in sc.sets] == [('y', ['x'], []), ('z', ['y'], [])]
+    assert sc.unread == {'<<set>> under a condition on a fact set by another condition in the same passage (read against the facts held on arrival)': 1}
+    conn = graph.memory_from_story(parse('chain-set.twee'))
+    try:
+        assert ('gate_lock', 'Room', 'z') in checks.summary(checks.run(conn))
+    finally:
+        conn.close()

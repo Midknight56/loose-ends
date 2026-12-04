@@ -1,0 +1,16 @@
+:: StoryTitle
+Guarded prose
+
+:: StoryData
+{"ifid":"3CDD1D20-B9B4-441C-8D27-EAE7EA949B45","format":"SugarCube","format-version":"2.37.3","start":"Start"}
+
+:: Start
+[[Gallery]]
+[[Cottage]]
+
+:: Cottage
+<<set $keeper to "Ada">>
+[[Gallery]]
+
+:: Gallery [ending]
+<<if $keeper>>$keeper greets you.<</if>>

@@ -1,6 +1,6 @@
 // Loose Ends try-it page. Every question to the graph is a file in queries/, run by the Relate engine in worker.js.
 
-import { parse, storyRows, seedScript } from './twee.js';
+import { parse, storyRows, seedScript, conditionSpans } from './twee.js';
 
 const params = new URLSearchParams(location.search);
 if (['chart', 'night', 'storm'].includes(params.get('palette'))) document.documentElement.dataset.palette = params.get('palette');
@@ -52,7 +52,7 @@ function detail(f) {
     case 'dead_stop': return 'No choice here, and it is not an ending: the reader is stuck.';
     case 'broken_link': return `Chosen from ${f.from.join(', ')}, but this scene was never written.`;
     case 'fact_never_set': return `Used at ${[...f.needed_at, ...f.assumed_at].join(', ')}, but no scene sets it.`;
-    case 'fact_skipped': return `The text uses $${f.fact}, but a reader can arrive here without passing ${f.set_by.join(', ')}, the only scene that sets it.`;
+    case 'fact_skipped': return `A line this reader sees uses $${f.fact}, but the reader arrives without it. Set at: ${f.set_by.join(', ')}.`;
     case 'stuck_visit': return `A reader who arrives holding ${f.held.length ? dollars(f.held) : 'no facts'} can still move, but no choice from here leads to any ending. Other readers here can still finish.`;
     case 'gate_lock': {
       const parts = [];
@@ -162,6 +162,9 @@ async function loadStory(seed, title, demo) {
   }
   for (const c of S.choices) { S.out[c.from].push(c); S.inn[c.to].push(c); }
   $('storytitle').textContent = title;
+  // A new story: the reader starts fresh, and no what if copy of the last story is kept.
+  R.copy = null; R.facts = new Set(); R.trail = []; R.at = null;
+  $('readcopy').textContent = '';
   $('counter').replaceChildren('Checking every route…');
   $('findings').replaceChildren();
   $('whatifout').replaceChildren();
@@ -464,6 +467,23 @@ async function sceneRow(name) {
   return (await call('query', { name: '52-scene', params: { scene: name } }))[0];
 }
 const isOpen = (c, facts) => c.needs.every((f) => facts.has(f)) && !c.blocks.some((f) => facts.has(f));
+// The one rule for when a fact takes effect, the same as queries/60 and 61: on arrival the reader gets the scene's
+// plain sets, then every set inside a condition whose condition holds against that one fixed set of facts.
+function factsOnArrival(held, sets) {
+  const base = new Set([...held, ...sets.filter((x) => !x.needs.length && !x.blocks.length).map((x) => x.n)]);
+  const extra = sets.filter((x) => (x.needs.length || x.blocks.length) && isOpen(x, base)).map((x) => x.n);
+  return new Set([...base, ...extra]);
+}
+// The passage as a reader with these facts sees it: text inside a condition that does not hold is left out.
+function shown(body, facts) {
+  const drop = new Array(body.length).fill(false);
+  for (const [a, b, needs, blocks] of conditionSpans(body)) {
+    if (isOpen({ needs, blocks }, facts)) continue;
+    for (let i = a; i < b; i++) drop[i] = true;
+    if (body[a] === '[' && body[b] === ']') drop[b] = true;
+  }
+  return [...body].filter((_, i) => !drop[i]).join('');
+}
 
 function setupReader() {
   $('readstart').onclick = () => startReading();
@@ -478,9 +498,7 @@ async function step(name) {
   if (!S.byName[name] || S.byName[name].missing) return;
   const row = await sceneRow(name);
   if (!row) return;
-  const base = new Set([...R.facts, ...row.sets.filter((x) => !x.needs.length && !x.blocks.length).map((x) => x.n)]);
-  for (const x of row.sets) if ((x.needs.length || x.blocks.length) && x.needs.every((f) => base.has(f)) && !x.blocks.some((f) => base.has(f))) base.add(x.n);
-  R.facts = base;
+  R.facts = factsOnArrival(R.facts, row.sets);
 }
 
 // Play a route from a fresh reader: no facts, empty trail, then each scene in turn. `copy` is a what-if copy.
@@ -543,12 +561,13 @@ async function show(name) {
     return;
   }
   const h = el('h2', { text: row.title + (row.ending ? '  ⚑' : '') });
-  const parts = paragraphs(row.body, (bit) => {
+  const seen = shown(row.body || '', R.facts);
+  const parts = paragraphs(seen, (bit) => {
     const ok = R.facts.has(bit.slice(1));
     return el('span', { class: 'var' + (ok ? '' : ' unset'), title: ok ? 'set on your route' : 'not set on your route', text: bit });
   });
   const warns = [];
-  for (const v of new Set(prose(row.body || '').match(/\$[A-Za-z_]\w*/g) || [])) if (!R.facts.has(v.slice(1))) warns.push(`This text uses ${v}, but nothing on your route set it.`);
+  for (const v of new Set(prose(seen).match(/\$[A-Za-z_]\w*/g) || [])) if (!R.facts.has(v.slice(1))) warns.push(`This text uses ${v}, but nothing on your route set it.`);
   const choices = row.choices.filter((c) => c.target);
   if (!choices.length && !row.ending) warns.push('No choice here, and it is not an ending. The reader is stuck.');
   if ((R.copy ? R.copy.traps : S.trapSet).has(name)) warns.push('From here, no way on leads to any ending.');

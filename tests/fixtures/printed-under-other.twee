@@ -1,0 +1,18 @@
+:: StoryTitle
+Printed under another fact
+
+:: StoryData
+{"ifid":"9A0C1B2D-3E4F-4A5B-8C7D-6E5F4A3B2C10","format":"SugarCube","start":"Start"}
+
+:: Start
+<<set $lamp to true>>
+[[Hall]]
+[[Cottage]]
+
+:: Cottage
+<<set $keeper to "Ada">>
+[[Hall]]
+
+:: Hall [ending]
+<<if $lamp>>By the lamp you see $keeper.<</if>>
+<<if $keeper>>$keeper waves.<</if>>

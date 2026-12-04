@@ -209,3 +209,46 @@ test('fits a small phone with no sideways scroll', async ({ browser }) => {
   await shot(page, '06-phone');
   await page.close();
 });
+
+test('one rule for facts: computed sets, guarded lines and chained sets read the same in the page as in the checks', async ({ page }) => {
+  await open(page);
+  // a what if copy is in use ...
+  await page.getByRole('tab', { name: 'What if' }).click();
+  await page.locator('#cutfact').selectOption('has_oil');
+  await page.getByRole('button', { name: 'Check without this fact' }).click();
+  await page.locator('#whatifout .card[data-kind="trap"][data-scene="oil-store"]').getByRole('button', { name: 'Read it' }).click();
+  await expect(page.locator('#readcopy')).not.toHaveText('');
+  // ... and a new story clears it
+  await page.locator('#openfile').setInputFiles(fixture('guarded-prose.twee'));
+  await expect(page.locator('#counter')).toContainText('0 loose ends in 3 scenes');
+  await page.getByRole('tab', { name: 'Read it' }).click();
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await expect(page.locator('#readcopy')).toHaveText('');
+  // the line inside <<if $keeper>> does not show for a reader without $keeper
+  await page.locator('#choices').getByRole('button', { name: 'Gallery', exact: true }).click();
+  await expect(page.locator('#scene')).not.toContainText('greets you');
+  await expect(page.locator('#scene')).not.toContainText('nothing on your route set it');
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await page.locator('#choices').getByRole('button', { name: 'Cottage', exact: true }).click();
+  await expect(page.locator('#scene h2')).toContainText('Cottage');
+  await page.locator('#choices').getByRole('button', { name: 'Gallery', exact: true }).click();
+  await expect(page.locator('#scene')).toContainText('greets you');
+
+  // a computed value sets nothing: the check is partial and the only exit stays shut
+  await page.locator('#openfile').setInputFiles(fixture('computed-gate.twee'));
+  await expect(page.locator('#counter')).toContainText('Partial check: 1 passage not read in full');
+  await expect(page.locator('#importnote')).toContainText('<<set>> to a computed value (read as no change) ×1');
+  await page.getByRole('tab', { name: 'Read it' }).click();
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await expect(page.locator('#choices').getByRole('button', { name: /^Finish/ })).toBeDisabled();
+
+  // chained sets: $z depends on $y, set in the same passage, so it is read against the facts held on arrival
+  await page.locator('#openfile').setInputFiles(fixture('chain-set.twee'));
+  await expect(page.locator('#counter')).toContainText('Partial check');
+  await page.getByRole('tab', { name: 'Read it' }).click();
+  await page.getByRole('button', { name: 'Start again' }).click();
+  await page.locator('#choices').getByRole('button', { name: 'Go in', exact: true }).click();
+  await expect(page.locator('#readfacts')).toContainText('$y');
+  await expect(page.locator('#readfacts')).not.toContainText('$z');
+  await expect(page.locator('#choices').getByRole('button', { name: /^Out/ })).toBeDisabled();
+});

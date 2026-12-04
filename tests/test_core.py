@@ -141,7 +141,7 @@ def test_twee_links():
     got = [(c.target, c.text, c.needs) for c in front.choices]
     assert got == [('Hall', None, []), ('Kitchen', 'Go in', []), ('Garden', 'Step out', []), ('Roof', 'Climb', []),
                    ('Cellar', 'Unlock', ['key']), ('Attic', 'Shine', ['lamp'])]
-    assert st.scenes[1].assumes == ['guest']
+    assert [(a.name, a.needs, a.blocks) for a in st.scenes[1].assumes] == [('guest', [], [])]
 
 
 def test_macros_counted():

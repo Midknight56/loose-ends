@@ -30,7 +30,10 @@ READ_SUGAR = {'set', 'if', 'elseif', 'else', '/if', 'endif'}
 READ_HARLOWE = {'set', 'if', 'else-if', 'elseif', 'else', 'put'}
 
 _COND_PART = re.compile(r'^\$([A-Za-z_]\w*)(?:\s+is\s+true|\s*==\s*true)?$')
-_FALSE = re.compile(r'^\s*(false|0|null|undefined)\s*$')
+_FALSE = re.compile(r"""^\s*(false|null|undefined|-?0+(\.0+)?|""|'')\s*$""")
+# The values that set a fact: true, a non-zero number, a non-empty string. Anything else is computed (not read).
+_TRUE = re.compile(r"""^\s*(true|-?\d+(\.\d+)?|"[^"]+"|'[^']+')\s*$""")
+CHAINED = 'under a condition on a fact set by another condition in the same passage (read against the facts held on arrival)'
 
 
 @dataclass
@@ -49,13 +52,21 @@ class SetFact:
 
 
 @dataclass
+class Printed:
+    """A fact printed in the prose, and the condition under which that line shows."""
+    name: str
+    needs: list[str] = field(default_factory=list)
+    blocks: list[str] = field(default_factory=list)
+
+
+@dataclass
 class Scene:
     name: str
     tags: list[str]
     source: str
     choices: list[Choice] = field(default_factory=list)
     sets: list[SetFact] = field(default_factory=list)
-    assumes: list[str] = field(default_factory=list)
+    assumes: list[Printed] = field(default_factory=list)
     words: int = 0
     unread: dict[str, int] = field(default_factory=dict)
 
@@ -166,8 +177,10 @@ def _set_vars(args: str, pattern, label: str, unread: dict[str, int], put: bool 
         value, var = (m.group(1), m.group(2)) if put else (m.group(2), m.group(1))
         if _FALSE.match(value):
             _count(unread, label + ' to false (read as no change)')
-        else:
+        elif _TRUE.match(value):
             out.append(var)
+        else:
+            _count(unread, label + ' to a computed value (read as no change)')
     return out
 
 
@@ -190,7 +203,7 @@ def read_scene(name: str, tags: list[str], source: str, unread: dict[str, int]) 
     mine: dict[str, int] = {}
     # Spans of text with a condition: (start, end, needs, blocks)
     spans: list[tuple[int, int, list[str], list[str]]] = []
-    sets_at: list[tuple[int, str]] = []
+    sets_at: list[tuple[int, str, str]] = []  # (position, fact, label)
 
     def cond_facts(args: str, label: str):
         facts = read_condition(args)
@@ -203,7 +216,7 @@ def read_scene(name: str, tags: list[str], source: str, unread: dict[str, int]) 
     for m in _SUGAR.finditer(source):
         mac, args = m.group(1).lower(), m.group(2)
         if mac == 'set':
-            sets_at += [(m.start(), v) for v in _set_vars(args, _SUGAR_SET, '<<set>>', mine)]
+            sets_at += [(m.start(), v, '<<set>>') for v in _set_vars(args, _SUGAR_SET, '<<set>>', mine)]
         elif mac == 'if':
             c = cond_facts(args, '<<if>>')
             stack.append({'start': m.end(), 'needs': list(c or []), 'blocks': [], 'chain': [c]})
@@ -227,9 +240,9 @@ def read_scene(name: str, tags: list[str], source: str, unread: dict[str, int]) 
         close = source.find(')', m.end())
         args = source[m.end():close if close >= 0 else len(source)]
         if mac == 'set':
-            sets_at += [(m.start(), v) for v in _set_vars(args, _HARLOWE_SET, '(set:)', mine)]
+            sets_at += [(m.start(), v, '(set:)') for v in _set_vars(args, _HARLOWE_SET, '(set:)', mine)]
         elif mac == 'put':
-            sets_at += [(m.start(), v) for v in _set_vars(args, _HARLOWE_PUT, '(put:)', mine, put=True)]
+            sets_at += [(m.start(), v, '(put:)') for v in _set_vars(args, _HARLOWE_PUT, '(put:)', mine, put=True)]
         elif mac in ('if', 'else-if', 'elseif', 'else') and close >= 0:
             j = close + 1
             while j < len(source) and source[j] == ' ':
@@ -269,20 +282,32 @@ def read_scene(name: str, tags: list[str], source: str, unread: dict[str, int]) 
         ch = parse_link(m.group(1))
         ch.needs, ch.blocks = cond_at(m.start())
         sc.choices.append(ch)
+    labels = []
     seen = set()
-    for pos, var in sets_at:
+    for pos, var, label in sets_at:
         needs, blocks = cond_at(pos)
         key = (var, tuple(needs), tuple(blocks))
         if key not in seen:
             seen.add(key)
             sc.sets.append(SetFact(var, needs, blocks))
-    # Prose: drop macros and links, then printed variables are assumed facts.
-    prose = _SUGAR.sub(' ', source)
-    prose = re.sub(r'\([a-z][a-z0-9-]*:[^)]*\)', ' ', prose)
-    prose_no_links = _LINK.sub(' ', prose)
-    for v in _VAR.findall(prose_no_links):
-        if v not in sc.assumes:
-            sc.assumes.append(v)
+            labels.append(label)
+    # One rule everywhere: a set's condition is read against the facts held on arrival plus the passage's plain
+    # sets. A condition on a fact that another conditional set of this passage sets is read that way, and listed.
+    by_cond = {x.name for x in sc.sets if x.needs or x.blocks}
+    for x, label in zip(sc.sets, labels):
+        if set(x.needs + x.blocks) & (by_cond - {x.name}):
+            _count(mine, label + ' ' + CHAINED)
+    # Prose: blank out macros and links (same length, so positions stay), then each printed variable is a fact
+    # the scene uses, under the condition of the line it sits in.
+    blank = lambda m: ' ' * len(m.group(0))
+    prose = _SUGAR.sub(blank, source)
+    prose = re.sub(r'\([a-z][a-z0-9-]*:[^)]*\)', blank, prose)
+    prose_no_links = _LINK.sub(blank, prose)
+    for m in _VAR.finditer(prose_no_links):
+        needs, blocks = cond_at(m.start())
+        pr = Printed(m.group(1), needs, blocks)
+        if pr not in sc.assumes:
+            sc.assumes.append(pr)
     sc.words = len(re.findall(r"[A-Za-z0-9']+", _VAR.sub('', prose_no_links)))
     sc.unread = mine
     for k, v in mine.items():

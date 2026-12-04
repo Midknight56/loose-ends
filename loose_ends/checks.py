@@ -145,8 +145,8 @@ def detail(f: dict) -> str:
         where = f.get('needed_at', []) + f.get('assumed_at', [])
         return 'Used at ' + ', '.join(where) + ', but no scene sets it.'
     if k == 'fact_skipped':
-        return ('The text uses $' + f['fact'] + ', but a reader can arrive here without passing ' +
-                ', '.join(f.get('set_by', [])) + ', the only scene that sets it.')
+        return ('A line this reader sees uses $' + f['fact'] + ', but the reader arrives without it. Set at: ' +
+                ', '.join(f.get('set_by', [])) + '.')
     if k == 'stuck_visit':
         held = ', '.join('$' + x for x in f.get('held') or []) or 'no facts'
         return ('A reader who arrives holding ' + held + ' can still move, but no choice from here leads to any '

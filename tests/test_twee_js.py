@@ -12,7 +12,9 @@ from loose_ends import graph, twee
 NODE = shutil.which('node')
 FILES = ['tests/fixtures/links.twee', 'tests/fixtures/conditions.twee', 'tests/fixtures/hall.twee',
          'tests/fixtures/two-exits.twee', 'tests/fixtures/branch-order.twee', 'tests/fixtures/else-chain.twee',
-         'tests/fixtures/cond-set.twee', 'tests/fixtures/key-loop.twee', 'story/harbour.twee', 'story/harbour-fixed.twee']
+         'tests/fixtures/cond-set.twee', 'tests/fixtures/key-loop.twee', 'tests/fixtures/computed-gate.twee',
+         'tests/fixtures/guarded-prose.twee', 'tests/fixtures/set-values.twee', 'tests/fixtures/chain-set.twee',
+         'tests/fixtures/printed-under-other.twee', 'story/harbour.twee', 'story/harbour-fixed.twee']
 
 
 @pytest.mark.parametrize('name', FILES)

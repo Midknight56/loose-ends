@@ -51,9 +51,15 @@ def story_rows(story: Story) -> dict:
             if st.blocks:
                 props['blocks'] = st.blocks
             sets.append({'s': s.name, 'f': st.name, 'p': props})
-        for f in s.assumes:
-            facts.add(f)
-            assumes.append({'s': s.name, 'f': f})
+        for a in s.assumes:
+            facts.add(a.name)
+            facts.update(a.needs + a.blocks)
+            props = {}
+            if a.needs:
+                props['needs'] = a.needs
+            if a.blocks:
+                props['blocks'] = a.blocks
+            assumes.append({'s': s.name, 'f': a.name, 'p': props})
         for c in s.choices:
             facts.update(c.needs + c.blocks)
             if c.text is None and not c.needs and not c.blocks:
@@ -81,7 +87,7 @@ def write_story(conn, story: Story) -> dict:
     conn.execute('UNWIND $rows AS name CREATE (:Fact {name: name})', {'rows': rows['facts']})
     conn.execute('UNWIND $rows AS r MATCH (s:Scene {name: r.s}) MATCH (f:Fact {name: r.f}) CREATE (s)-[x:SETS]->(f) SET x = r.p',
                  {'rows': rows['sets']})
-    conn.execute('UNWIND $rows AS r MATCH (s:Scene {name: r.s}) MATCH (f:Fact {name: r.f}) CREATE (s)-[:ASSUMES]->(f)',
+    conn.execute('UNWIND $rows AS r MATCH (s:Scene {name: r.s}) MATCH (f:Fact {name: r.f}) CREATE (s)-[x:ASSUMES]->(f) SET x = r.p',
                  {'rows': rows['assumes']})
     conn.execute('UNWIND $rows AS r MATCH (a:Scene {name: r.a}) MATCH (b:Scene {name: r.b}) CREATE (a)-[x:LEADS_TO]->(b) SET x = r.p',
                  {'rows': rows['links']})

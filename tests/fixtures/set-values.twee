@@ -1,0 +1,14 @@
+:: StoryTitle
+Set values
+
+:: StoryData
+{"ifid":"6B1F3E0A-3C55-4B8B-9E7C-2B7D0C6A9F11","format":"SugarCube","start":"Start"}
+
+:: Start
+<<set $t to true>><<set $n to 3>><<set $m = -2.5>><<set $s to "Ada">><<set $q to 'x'>>
+<<set $zero to 0>><<set $f to false>><<set $empty to "">><<set $calc to 1 - 1>><<set $cmp = 1 === 2>><<set $copy to $t>>
+(set: $h to true)(set: $hc to 2 * 0)(put: "Bo" into $p)(put: $t into $pc)
+[[End]]
+
+:: End [ending]
+The end.

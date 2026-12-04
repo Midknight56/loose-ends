@@ -1,0 +1,17 @@
+:: StoryTitle
+Chained sets
+
+:: StoryData
+{"ifid":"0E2F4D8C-7A31-4C1E-8B9A-5D6C3F2E1A70","format":"SugarCube","start":"Start"}
+
+:: Start
+<<set $x to true>>
+[[Go in->Room]]
+
+:: Room
+<<if $x>><<set $y to true>><</if>><<if $y>><<set $z to true>><</if>>
+The room is quiet.
+<<if $z>>[[Out]]<</if>>
+
+:: Out [ending]
+You are out.

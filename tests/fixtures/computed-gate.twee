@@ -1,0 +1,12 @@
+:: StoryTitle
+Computed gate
+
+:: StoryData
+{"ifid":"1BF2C54D-6EC1-470C-8B18-46A837F6429D","format":"SugarCube","format-version":"2.37.3","start":"Start"}
+
+:: Start
+<<set $key to 1 - 1>>
+<<if $key>>[[Finish]]<</if>>
+
+:: Finish [ending]
+You got out.
