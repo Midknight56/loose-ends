@@ -392,9 +392,9 @@ function renderCounter() {
   const lost = wordsIn(['unreachable', 'locked_out']);
   const total = S.scenes.reduce((a, s) => a + s.words, 0);
   const part = S.partial.length;
-  $('counter').replaceChildren(`${n} loose end${n === 1 ? '' : 's'} in ${S.scenes.length} scenes`,
+  $('counter').replaceChildren(...[`${n} loose end${n === 1 ? '' : 's'} in ${S.scenes.length} scenes`,
     part ? el('small', { class: 'partial', text: `Partial check: ${plural(part, 'passage')} not read in full` }) : null,
-    el('small', { text: `${lost} of ${total} words sit in scenes no reader can reach` }));
+    el('small', { text: `${lost} of ${total} words sit in scenes no reader can reach` })].filter(Boolean));
   $('counter').classList.toggle('is-partial', part > 0);
   const endings = S.scenes.filter((s) => s.ending).length;
   const who = S.demo ? `The demo story, "${S.title}",` : `"${S.title}"`;
