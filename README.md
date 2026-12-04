@@ -2,7 +2,9 @@
 
 Loose Ends checks a branching story for scenes no reader can reach, choices that trap a reader, and lines that use a
 fact some readers never learned. The story is a Relate graph. The checks for traps, stuck visits, gates and facts,
-and every route it shows, follow only the choices a reader can take with the facts their route has set.
+and every route it shows, follow only the choices a reader can take with the facts their route has set, as the
+importer reads them. The importer reads a stated subset of Twine (listed under "Your own story" and beside the
+page's "Open your story" button) and labels the check "partial" when a passage holds a form outside it.
 
 **Try it in your browser:** https://midknight56.github.io/loose-ends/ (no install, no account, no key). Press
 **Open your story** to check your own Twine story there; the file stays in your browser.
@@ -30,9 +32,10 @@ walks, `MERGE`, `shortestPath`, transactions with rollback, constraints and a fu
 **Functionality and completeness.** On the demo story (73 scenes, 113 choices, 3 endings, 8 facts) the checks find
 exactly the 12 loose ends listed in `tests/planted.json`, and the repaired copy has 0. Both are asserted by tests.
 The CLI imports Twine stories (Twee 3), checks them, prints the shortest playable route into each loose end a reader
-can reach and to each ending, and answers "what if I cut this scene" and "what if no scene set this fact". The page
-does the same on the demo or on a story you open. When the importer meets a form it cannot read, it names the
-passage, the page labels the result "Partial check", and `check` exits 3.
+can reach and to each ending a reader can reach, and answers "what if I cut this scene" and "what if no scene set
+this fact". The page does the same on the demo or on a story you open. When the importer meets a form outside its
+subset, the import lists the form, `check` names each passage with its forms and exits 3, `whatif` does the same,
+and the page labels the counter and the what if results "partial".
 
 **Usefulness.** A writer cannot read every route by hand. Choice of Games, a publisher of interactive novels, says
 "A player might read around 20% of those words on one playthrough"
@@ -41,8 +44,10 @@ written and edited. In the demo, 92 of 1,810 words sit in scenes no reader can r
 exits 0 with no loose end, 1 with one, and 3 when the check is partial, so it can stop a writer's own build script.
 
 **Documentation and reproducibility.** The two blocks under "Setup and run" are complete: one for Bash, one for
-PowerShell. A test (`tests/test_readme.py`) clones this repo, runs both line for line, runs the "Your own story"
-block, and compares what they print with the output shown below. It needs no key and no account.
+PowerShell. A test (`tests/test_readme.py`) clones this repo and runs both blocks line by line, with two changes: the
+clone line points at this folder, and trailing spaces are ignored when it compares the output. On Windows it runs
+both blocks; elsewhere only the Bash block. It then runs the "Your own story" block in Bash. It needs no key and no
+account.
 
 ## Use case
 
@@ -55,17 +60,17 @@ branch: over MCP it can ask what a reader holds when they arrive at a scene.
 | --- | --- |
 | Unreachable scene | No chain of links from the start leads to it (this check follows links, whatever they need) |
 | Locked out | Links lead to it, but no reader can enter it with the facts they can hold |
-| Trap | A reader can get there, but on every visit no choice they can take leads on to an ending |
-| Stuck visit | A reader can arrive holding facts with which they can still move but never reach an ending, while other readers there can |
+| Trap | A reader can get there and still take a choice, but no visit there can reach an ending |
+| Stuck visit | A reader who could still finish one step before arrives holding facts with which they can still move but never reach an ending, while other readers there can |
 | Dead stop | A reader can get there, it has no choice, and it is not an ending |
 | Broken link | A choice points at a scene that was never written |
 | Fact never set | A choice needs a fact, or a scene prints it, and no scene sets it |
-| Fact skipped | A scene prints a fact, and a reader can arrive there without it |
+| Fact skipped | A scene prints a fact in a line that shows, and a reader can arrive there without it |
 | Gate lock | A reader can arrive and find every choice shut: each one needs a fact they do not hold, or is closed by one they do |
 
 A loose end a reader can reach (trap, stuck visit, dead stop, broken link, fact skipped, gate lock) comes with the
-shortest route into it. An unreachable scene, a locked out scene and a fact never set have no route, because no
-reader gets there.
+shortest route into it. An unreachable scene and a locked out scene have no route, because no reader gets there. A
+fact never set has no route either: it is a finding about the whole story, not one place.
 
 ## How it uses Relate
 
@@ -240,10 +245,10 @@ Get-Content queries/26-gates.cypher | relate query -d store/harbour-play.rl --re
 
 What the lines show:
 
-- `check` lists every loose end. Each one a reader can reach comes with the shortest route a reader can really take
-  into it. The route to `gallery` never passes `cottage`, the only scene that sets `$keeper_name`, so the gallery's
-  text names someone the reader never met.
-- `route` gives the shortest playable route to each ending. The route to `ending-relit` passes `oil-store` before
+- `check` lists every loose end. Each one a reader can reach comes with the shortest route a reader can take into
+  it. The route to `gallery` never passes `cottage`, the only scene that sets `$keeper_name`, so the gallery's text
+  names someone the reader never met.
+- `route` gives the shortest playable route to each ending a reader can reach. The route to `ending-relit` passes `oil-store` before
   `fill-lamp`, because filling the lamp needs `$has_oil`.
 - `whatif without-fact boat_count` keeps every scene and only stops the start scene from setting the fact: the one
   new loose end is the fact itself. `whatif cut <scene>` lists what breaks if a scene were cut. Nothing is saved,
@@ -288,24 +293,31 @@ What the importer reads:
 
 - Links: `[[Target]]`, `[[Label->Target]]`, `[[Target<-Label]]`, `[[Label|Target]]`. `StoryData` gives the start.
   A passage tagged `ending` is an ending. `script` and `stylesheet` passages are skipped.
-- SugarCube: `<<set $x to ...>>` sets `x`. `<<if>>`, `<<elseif>>` and `<<else>>` are read in order: a branch needs
+- SugarCube: `<<set $x to true>>` sets `x`. `<<if>>`, `<<elseif>>` and `<<else>>` are read in order: a branch needs
   its own condition, and that each earlier branch of the same `<<if>>` was false. A link or a `<<set>>` inside a
   branch keeps that condition, so `<<if $map>><<set $gold to true>><</if>>` sets `gold` only for a reader who
   holds `map`.
-- Harlowe: `(set: $x to ...)` and `(put: ... into $x)` set `x`. `(if:)[ ]`, `(else-if:)[ ]` and `(else:)[ ]` are
-  read the same way, when each hook follows the one before it.
-- A condition is read when it is one or more `$x` joined by `and`, each alone or with `is true`. "That earlier
-  branch was false" is read when that earlier condition is one `$x`. A `$x` printed in the text is a fact the scene
-  uses.
-- Everything else is listed by name, for its passage, on the page and in the CLI: other macros, other conditions
-  (their links are read as always open), a branch after a condition with `and` (read as if that condition were
-  false), a set to `false` (read as no change), and a set in another form such as `$x += 1`. Then the check is
-  partial: the CLI prints `PARTIAL CHECK` first and exits 3, and the page labels the counter.
+- Harlowe: `(set: $x to true)` and `(put: true into $x)` set `x`. `(if:)[ ]`, `(else-if:)[ ]` and `(else:)[ ]`
+  are read the same way, when each hook follows the one before it.
+- A set turns a fact on when its value is `true`, a number other than 0, or a non-empty string in quotes. A
+  condition is read when it is one or more `$x` joined by `and`, each alone or with `is true`. "That earlier branch
+  was false" is read when that earlier condition is one `$x`.
+- A `$x` printed in the text is a fact that line uses. A line inside a condition shows only to a reader who meets
+  the condition, so `<<if $keeper>>$keeper waves.<</if>>` never counts as a missing fact.
+- One rule for when a fact takes effect, the same in the CLI, the database and the page: on arrival the reader gets
+  the passage's plain sets, then each set inside a condition whose condition holds against those facts.
+- Everything else is listed by name: other macros, other conditions (their links are read as always open), a branch
+  after a condition with `and` (read as if that condition were false), a set to `false` or to a computed value such
+  as `1 - 1` (read as no change), a set in another form such as `$x += 1`, a set whose condition is set by another
+  condition in the same passage, and a Harlowe condition with no hook after it. Then the check is partial. `import`
+  and the page list these forms with a count and say how many passages hold them; `check` and `whatif` print
+  `PARTIAL CHECK` first, name each passage with its forms, and exit 3.
 
 Twee 3 is described in the
 [Twee 3 specification](https://github.com/iftechfoundation/twine-specs/blob/master/twee-3-specification.md).
-Two tests run both importers (`loose_ends/twee.py` and `web/public/twee.js`) on 10 stories and check that they give
-the same rows, and that the branch order story (`tests/fixtures/branch-order.twee`) never opens the fog.
+One test runs both importers (`loose_ends/twee.py` and `web/public/twee.js`) on 16 stories and checks that they
+give the same rows. Other tests check what the rows mean, such as the branch order story
+(`tests/fixtures/branch-order.twee`), which must never open the fog.
 
 ### For an agent, over MCP
 
@@ -332,14 +344,15 @@ node web/serve.mjs 4173
 ```
 
 Then open http://127.0.0.1:4173/. There is no build step and no install: the Relate engine files are in
-`web/public/relate/`. A typed question gets 2 seconds. Loading a story, a full check, and a ready question that runs
-the play walk get 30 seconds. When a request runs over, the page ends the engine's worker, starts a new one, and says
-which limit it hit.
+`web/public/relate/`. Each request to the engine has a time limit: 2 seconds for a typed question, 30 seconds for
+loading a story, a full check, or a ready question that runs the play walk. Reading your file and turning it into
+rows happens in the page itself, outside those limits. When a request runs over, the page ends the engine's worker,
+starts a new one, and says which limit it hit.
 
 ### Run the tests
 
-The README test cannot run this block, because it would run itself. Expected: `pytest` prints `39 passed`
-and exits 0; Playwright prints `10 passed` and exits 0.
+The README test cannot run this block, because it would run itself. Expected: `pytest` prints `53 passed`
+and exits 0; Playwright prints `12 passed` and exits 0.
 
 ```powershell
 & $py -m pip install -q -r requirements-dev.txt
@@ -385,13 +398,25 @@ More on the demo data: [docs/DATA.md](docs/DATA.md).
 - Facts are on or off. Counters, numbers and random events are not followed.
 - A scene's sets apply when the reader arrives. A link's condition is read against the facts held after all of the
   scene's sets, wherever in the passage they are written.
-- A link under a condition it cannot read is read as always open, and a branch after a condition with `and` is read
-  as if that condition were false. The importer lists each one, and the check is labelled partial.
+- It reads a subset of Twine, listed above. A link under a condition it cannot read is read as always open, and a
+  branch after a condition with `and` is read as if that condition were false. The importer lists each one, and the
+  check is labelled partial.
+- A set inside a condition is read against the facts held on arrival, not in the order it is written in the
+  passage. When that could matter (one conditional set depends on another), the passage is listed.
+- "Read it" plays a route's scenes in order in the page's reader. The route itself comes from the database walk.
 - Two choices that take the same reader to the same next state are one `STEP`. A route lists scenes, not the
   choice text.
-- The play walk stops, and says so, past 50,000 reader states (the demo has 803). A story with many facts can have
-  many more.
+- The play walk stops, and says so, after the round in which it passes 50,000 reader states (the demo has 803). A
+  story with many facts can have many more.
+- A stuck visit is found when the visit just before it could still finish. A losing visit reached only from other
+  losing visits is not listed on its own.
 - A route it shows is the shortest one, not every route.
+
+## What's next
+
+- Read Twine's HTML export directly, beside Twee.
+- Check a larger story from outside the test suite.
+- Find stuck visits reached from any visit, not only one step after a visit that could still finish.
 
 ## Before and during the contest
 
