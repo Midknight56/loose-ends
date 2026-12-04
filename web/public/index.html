@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en" data-palette="chart">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Loose Ends</title>
+  <meta name="description" content="Find the scenes no reader can reach, the choices that trap a reader, and the facts a scene assumes that some routes never set, in a branching story.">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg class="beam" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 6 L23 12 L17 12 Z M17 13 h6 l2 21 h-10 Z" /><path class="ray" d="M23 9 L40 3 L40 15 Z" /></svg>
+      <div>
+        <h1>Loose Ends</h1>
+        <p class="tag">Checks a branching story for scenes no reader can reach, choices that trap a reader, and facts some routes never set.</p>
+      </div>
+    </div>
+    <div class="counter" id="counter" aria-live="polite">Loading the story graph</div>
+  </header>
+
+  <main class="layout">
+    <section class="mapbox" aria-label="Story map">
+      <div class="maptools">
+        <span id="storytitle" class="storytitle"></span>
+        <button type="button" id="zoomout" aria-label="Zoom out">−</button>
+        <button type="button" id="zoomfit">Fit</button>
+        <button type="button" id="zoomin" aria-label="Zoom in">+</button>
+        <button type="button" id="clearlight" hidden>Clear route</button>
+      </div>
+      <div class="map" id="map"><svg id="svg" role="img" aria-label="Story map: scenes are boxes, choices are arrows"></svg></div>
+      <ul class="legend" id="legend"></ul>
+    </section>
+
+    <section class="panel">
+      <nav class="tabs" role="tablist">
+        <button role="tab" id="tab-findings" aria-selected="true" data-tab="findings">Loose ends</button>
+        <button role="tab" id="tab-read" aria-selected="false" data-tab="read">Read from here</button>
+        <button role="tab" id="tab-whatif" aria-selected="false" data-tab="whatif">What if</button>
+        <button role="tab" id="tab-ask" aria-selected="false" data-tab="ask">Ask the graph</button>
+      </nav>
+
+      <div class="pane" id="pane-findings" role="tabpanel">
+        <p class="note" id="wasted"></p>
+        <ol class="cards" id="findings"></ol>
+      </div>
+
+      <div class="pane" id="pane-read" role="tabpanel" hidden>
+        <div class="readhead">
+          <button type="button" id="readstart">Start again</button>
+          <span class="facts" id="readfacts"></span>
+        </div>
+        <article class="scene" id="scene"></article>
+        <ol class="choices" id="choices"></ol>
+        <p class="trail" id="trail"></p>
+      </div>
+
+      <div class="pane" id="pane-whatif" role="tabpanel" hidden>
+        <p class="note">Try a change before you make it. The story is copied, changed and checked in memory. Nothing is saved.</p>
+        <label class="field">Cut a scene
+          <select id="cutscene"></select>
+        </label>
+        <button type="button" id="cutgo">Check without this scene</button>
+        <label class="field">Remove a fact (as if no scene set it)
+          <select id="cutfact"></select>
+        </label>
+        <button type="button" id="factgo">Check without this fact</button>
+        <div id="whatifout" aria-live="polite"></div>
+      </div>
+
+      <div class="pane" id="pane-ask" role="tabpanel" hidden>
+        <p class="note">Ask the story graph in Cypher. Every question below is a file in the repo's <code>queries/</code> folder.</p>
+        <div class="ready" id="ready"></div>
+        <label class="field">Search the scene text
+          <span class="row"><input id="search" type="search" placeholder="lamp oil" autocomplete="off"><button type="button" id="searchgo">Search</button></span>
+        </label>
+        <label class="field">Or type your own Cypher
+          <textarea id="cypher" rows="4" spellcheck="false">MATCH (s:Scene {start: true})-[:LEADS_TO]->(x) RETURN x.name AS scene, x.words AS words</textarea>
+        </label>
+        <div class="row">
+          <button type="button" id="askgo">Run</button>
+          <button type="button" id="askreset">Reset the store</button>
+        </div>
+        <p class="status" id="askstatus" aria-live="polite"></p>
+        <div class="result" id="askout"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>Runs in your browser on Relate's WebAssembly build. No server, no account, no key.
+      The same graph is in the repo as a folder of notes and as one <code>.rl</code> file.</p>
+  </footer>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -14,5 +14,8 @@
  "33-uses-fact.cypher",
  "40-routes-to-endings.cypher",
  "41-counts.cypher",
- "42-search.cypher"
+ "42-search.cypher",
+ "50-map-scenes.cypher",
+ "51-map-choices.cypher",
+ "52-scene.cypher"
 ]
