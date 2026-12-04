@@ -1,0 +1,51 @@
+1
+00:00:00,000 --> 00:00:04,000
+Loose Ends checks a branching story for loose ends.
+
+2
+00:00:04,000 --> 00:00:08,000
+The story is a Relate graph. 73 scenes, 113 choices, 10 loose ends.
+
+3
+00:00:08,000 --> 00:00:14,000
+Each loose end comes with its proof: the shortest route into it.
+
+4
+00:00:14,000 --> 00:00:20,000
+This fog path is a trap. No way on leads to any ending.
+
+5
+00:00:20,000 --> 00:00:34,000
+Read from here, and walk into the trap yourself.
+
+6
+00:00:34,000 --> 00:00:41,000
+The gallery names the keeper. This route never met her.
+
+7
+00:00:41,000 --> 00:00:48,000
+Found by deleting every scene that sets the fact inside a transaction, asking for a route, and rolling back.
+
+8
+00:00:48,000 --> 00:00:58,000
+Every check is a plain Cypher file in the repo.
+
+9
+00:00:58,000 --> 00:01:12,000
+What if you cut the lighthouse door? 23 new loose ends, before you cut it.
+
+10
+00:01:12,000 --> 00:01:26,000
+Relate runs in your browser, in a worker. No server, no key.
+
+11
+00:01:26,000 --> 00:01:42,000
+The same graph as one .rl file, for the relate CLI and its MCP server.
+
+12
+00:01:42,000 --> 00:01:52,000
+And as a folder of notes a writer can read and edit by hand.
+
+13
+00:01:52,000 --> 00:02:00,000
+Loose Ends. Find them before your reader does.
