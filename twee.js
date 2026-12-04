@@ -6,7 +6,10 @@ const SKIP_TAGS = new Set(['script', 'stylesheet']);
 const READ_SUGAR = new Set(['set', 'if', 'elseif', 'else', '/if', 'endif']);
 const READ_HARLOWE = new Set(['set', 'if', 'else-if', 'elseif', 'else', 'put']);
 const COND_PART = /^\$([A-Za-z_]\w*)(?:\s+is\s+true|\s*==\s*true)?$/;
-const FALSE = /^\s*(false|0|null|undefined)\s*$/;
+const FALSE = /^\s*(false|null|undefined|-?0+(\.0+)?|""|'')\s*$/;
+// The values that set a fact: true, a non-zero number, a non-empty string. Anything else is computed (not read).
+const TRUE = /^\s*(true|-?\d+(\.\d+)?|"[^"]+"|'[^']+')\s*$/;
+const CHAINED = 'under a condition on a fact set by another condition in the same passage (read against the facts held on arrival)';
 const VAR = /\$([A-Za-z_][A-Za-z0-9_]*)/g;
 const LINK = /\[\[(.+?)\]\]/g;
 const SUGAR = /<<\s*(\/?[A-Za-z][\w-]*)([\s\S]*?)>>/g;
@@ -72,7 +75,8 @@ function setVars(args, pattern, label, unread, put = false) {
     if (!m) { count(unread, label + ' in a form not read'); continue; }
     const [value, v] = put ? [m[1], m[2]] : [m[2], m[1]];
     if (FALSE.test(value)) count(unread, label + ' to false (read as no change)');
-    else out.push(v);
+    else if (TRUE.test(value)) out.push(v);
+    else count(unread, label + ' to a computed value (read as no change)');
   }
   return out;
 }
@@ -94,7 +98,7 @@ function readScene(name, tags, source, unread) {
   const sc = { name, tags, source, choices: [], sets: [], assumes: [], words: 0, unread: {} };
   const mine = {};
   const spans = []; // [start, end, needs, blocks]
-  const setsAt = []; // [pos, fact]
+  const setsAt = []; // [pos, fact, label]
   const condFacts = (args, label) => {
     const facts = readCondition(args);
     if (facts === null) count(mine, label + ' condition not read (its links read as always open)');
@@ -105,7 +109,7 @@ function readScene(name, tags, source, unread) {
     const mac = m[1].toLowerCase();
     const args = m[2];
     const end = m.index + m[0].length;
-    if (mac === 'set') for (const v of setVars(args, SUGAR_SET, '<<set>>', mine)) setsAt.push([m.index, v]);
+    if (mac === 'set') for (const v of setVars(args, SUGAR_SET, '<<set>>', mine)) setsAt.push([m.index, v, '<<set>>']);
     else if (mac === 'if') {
       const c = condFacts(args, '<<if>>');
       stack.push({ start: end, needs: [...(c || [])], blocks: [], chain: [c] });
@@ -128,8 +132,8 @@ function readScene(name, tags, source, unread) {
     const after = m.index + m[0].length;
     const close = source.indexOf(')', after);
     const args = source.slice(after, close >= 0 ? close : source.length);
-    if (mac === 'set') for (const v of setVars(args, HARLOWE_SET, '(set:)', mine)) setsAt.push([m.index, v]);
-    else if (mac === 'put') for (const v of setVars(args, HARLOWE_PUT, '(put:)', mine, true)) setsAt.push([m.index, v]);
+    if (mac === 'set') for (const v of setVars(args, HARLOWE_SET, '(set:)', mine)) setsAt.push([m.index, v, '(set:)']);
+    else if (mac === 'put') for (const v of setVars(args, HARLOWE_PUT, '(put:)', mine, true)) setsAt.push([m.index, v, '(put:)']);
     else if (['if', 'else-if', 'elseif', 'else'].includes(mac) && close >= 0) {
       let j = close + 1;
       while (j < source.length && source[j] === ' ') j++;
@@ -154,8 +158,8 @@ function readScene(name, tags, source, unread) {
         }
         hooks.set(end, chain);
         spans.push([j, end, needs, blocks]);
-      }
-    }
+      } else count(mine, '(' + mac + ':) with no hook right after it (read as no condition)');
+    } else if (['if', 'else-if', 'elseif', 'else'].includes(mac)) count(mine, '(' + mac + ':) with no hook right after it (read as no condition)');
     if (!READ_HARLOWE.has(mac)) count(mine, '(' + mac + ':)');
   }
   const condAt = (pos) => {
@@ -174,17 +178,33 @@ function readScene(name, tags, source, unread) {
     sc.choices.push(ch);
   }
   const seen = new Set();
-  for (const [pos, v] of setsAt) {
+  const labels = [];
+  for (const [pos, v, label] of setsAt) {
     const [needs, blocks] = condAt(pos);
     const key = JSON.stringify([v, needs, blocks]);
-    if (!seen.has(key)) { seen.add(key); sc.sets.push({ name: v, needs, blocks }); }
+    if (!seen.has(key)) { seen.add(key); sc.sets.push({ name: v, needs, blocks }); labels.push(label); }
   }
-  let prose = source.replace(SUGAR, ' ');
-  prose = prose.replace(/\([a-z][a-z0-9-]*:[^)]*\)/g, ' ');
-  const noLinks = prose.replace(LINK, ' ');
-  for (const m of noLinks.matchAll(VAR)) if (!sc.assumes.includes(m[1])) sc.assumes.push(m[1]);
+  // One rule everywhere: a set's condition is read against the facts held on arrival plus the passage's plain
+  // sets. A condition on a fact that another conditional set of this passage sets is read that way, and listed.
+  const byCond = new Set(sc.sets.filter((x) => x.needs.length || x.blocks.length).map((x) => x.name));
+  sc.sets.forEach((x, i) => {
+    if ([...x.needs, ...x.blocks].some((f) => f !== x.name && byCond.has(f))) count(mine, labels[i] + ' ' + CHAINED);
+  });
+  // Prose: blank out macros and links (same length, so positions stay), then each printed variable is a fact the
+  // scene uses, under the condition of the line it sits in.
+  const blank = (m) => ' '.repeat(m.length);
+  let prose = source.replace(SUGAR, blank);
+  prose = prose.replace(/\([a-z][a-z0-9-]*:[^)]*\)/g, blank);
+  const noLinks = prose.replace(LINK, blank);
+  const printed = new Set();
+  for (const m of noLinks.matchAll(VAR)) {
+    const [needs, blocks] = condAt(m.index);
+    const key = JSON.stringify([m[1], needs, blocks]);
+    if (!printed.has(key)) { printed.add(key); sc.assumes.push({ name: m[1], needs, blocks }); }
+  }
   sc.words = wordCount(noLinks.replace(VAR, ''));
   sc.unread = mine;
+  sc.spans = spans;
   for (const [k, v] of Object.entries(mine)) unread[k] = (unread[k] || 0) + v;
   return sc;
 }
@@ -213,6 +233,10 @@ export function parse(text) {
   return { title, start, scenes, unreadMacros: total, unreadNames: unread };
 }
 
+// The spans of a passage that sit inside a condition: [start, end, needs, blocks]. The page's reader uses them to
+// show only the lines a reader with these facts would see.
+export const conditionSpans = (source) => readScene('', [], source, {}).spans;
+
 export function titleOf(name) {
   const t = name.replace(/[-_]+/g, ' ').trim();
   return t.slice(0, 1).toUpperCase() + t.slice(1);
@@ -239,7 +263,14 @@ export function storyRows(story) {
       if (st.blocks.length) p.blocks = st.blocks;
       sets.push({ s: s.name, f: st.name, p });
     }
-    for (const f of s.assumes) { facts.add(f); assumes.push({ s: s.name, f }); }
+    for (const a of s.assumes) {
+      facts.add(a.name);
+      [...a.needs, ...a.blocks].forEach((f) => facts.add(f));
+      const p = {};
+      if (a.needs.length) p.needs = a.needs;
+      if (a.blocks.length) p.blocks = a.blocks;
+      assumes.push({ s: s.name, f: a.name, p });
+    }
     for (const c of s.choices) {
       [...c.needs, ...c.blocks].forEach((f) => facts.add(f));
       if (c.text === null && !c.needs.length && !c.blocks.length) bare.push({ a: s.name, b: c.target });
@@ -279,7 +310,7 @@ export function seedScript(rows) {
   if (rows.missing.length) out.push(`UNWIND ${lit(rows.missing)} AS name CREATE (:Scene {name: name});`);
   if (rows.facts.length) out.push(`UNWIND ${lit(rows.facts)} AS name CREATE (:Fact {name: name});`);
   if (rows.sets.length) out.push(`UNWIND ${lit(rows.sets)} AS r MATCH (s:Scene {name: r.s}) MATCH (f:Fact {name: r.f}) CREATE (s)-[x:SETS]->(f) SET x = r.p;`);
-  if (rows.assumes.length) out.push(`UNWIND ${lit(rows.assumes)} AS r MATCH (s:Scene {name: r.s}) MATCH (f:Fact {name: r.f}) CREATE (s)-[:ASSUMES]->(f);`);
+  if (rows.assumes.length) out.push(`UNWIND ${lit(rows.assumes)} AS r MATCH (s:Scene {name: r.s}) MATCH (f:Fact {name: r.f}) CREATE (s)-[x:ASSUMES]->(f) SET x = r.p;`);
   if (rows.links.length) out.push(`UNWIND ${lit(rows.links)} AS r MATCH (a:Scene {name: r.a}) MATCH (b:Scene {name: r.b}) CREATE (a)-[x:LEADS_TO]->(b) SET x = r.p;`);
   if (rows.bare.length) out.push(`UNWIND ${lit(rows.bare)} AS r MATCH (a:Scene {name: r.a}) MATCH (b:Scene {name: r.b}) CREATE (a)-[:LEADS_TO]->(b);`);
   return out.join('\n') + '\n';
