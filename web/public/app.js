@@ -645,9 +645,10 @@ async function whatIf(pre, what, scene) {
     if (scene) S.nodeEls[scene]?.classList.add('cut');
     markFindings(fresh, 'whatif');
     markFindings(S.findings, 'flag');
-    out.replaceChildren(el('h4', { text: `${what[0].toUpperCase()}${what.slice(1)}: ${fresh.length} new loose end${fresh.length === 1 ? '' : 's'}` }),
+    out.replaceChildren(...[el('h4', { text: `${what[0].toUpperCase()}${what.slice(1)}: ${fresh.length} new loose end${fresh.length === 1 ? '' : 's'}` }),
       el('p', { class: 'status', text: '"Read it" on these cards plays the route in the edited copy.' }),
-      el('ol', { class: 'cards' }, ...fresh.map((f) => card(f, copy))));
+      S.partial.length ? el('p', { class: 'status bad', text: `This check is partial: ${S.partial.map((p) => p.scene).join(', ')} ${S.partial.length === 1 ? 'holds' : 'hold'} forms that were not read, so these results can be missing or wrong.` }) : null,
+      el('ol', { class: 'cards' }, ...fresh.map((f) => card(f, copy)))].filter(Boolean));
   } catch (e) {
     out.replaceChildren(el('p', { class: 'status bad', text: e.message }));
   }

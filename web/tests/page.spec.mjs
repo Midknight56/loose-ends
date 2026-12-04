@@ -178,6 +178,8 @@ test('open your story: a local Twee file gets the same map, checks, reader and w
   await page.getByRole('button', { name: 'Check without this scene' }).click();
   // with the smith gone, nobody sets $iron any more
   await expect(page.locator('#whatifout h4')).toHaveText('If "Smith" is cut: 1 new loose end');
+  await expect(page.locator('#whatifout')).not.toContainText('null');
+  await expect(page.locator('#whatifout')).not.toContainText('partial');
   expect(await cards(page, '#whatifout')).toEqual([['fact_never_set', null, 'iron']]);
 
   await page.getByRole('button', { name: 'Back to the demo' }).click();
@@ -241,6 +243,12 @@ test('one rule for facts: computed sets, guarded lines and chained sets read the
   await page.getByRole('tab', { name: 'Read it' }).click();
   await page.getByRole('button', { name: 'Start again' }).click();
   await expect(page.locator('#choices').getByRole('button', { name: /^Finish/ })).toBeDisabled();
+  // a what if on a partial check says so
+  await page.getByRole('tab', { name: 'What if' }).click();
+  await page.locator('#cutscene').selectOption('Finish');
+  await page.getByRole('button', { name: 'Check without this scene' }).click();
+  await expect(page.locator('#whatifout')).toContainText('This check is partial: Start holds forms that were not read');
+  await expect(page.locator('#whatifout')).not.toContainText('null');
 
   // chained sets: $z depends on $y, set in the same passage, so it is read against the facts held on arrival
   await page.locator('#openfile').setInputFiles(fixture('chain-set.twee'));

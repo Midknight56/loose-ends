@@ -174,3 +174,15 @@ def test_a_set_whose_condition_is_set_in_the_same_passage_is_read_on_arrival_and
         assert ('gate_lock', 'Room', 'z') in checks.summary(checks.run(conn))
     finally:
         conn.close()
+
+
+def test_what_if_on_a_partial_check_says_so(tmp_path):
+    store = str(tmp_path / 's')
+    assert run_cli('import', os.path.join(FIX, 'computed-gate.twee'), '--to', store).returncode == 0
+    r = run_cli('whatif', 'cut', 'Finish', '--store', store)
+    assert r.returncode == 3, r.stdout + r.stderr
+    assert r.stdout.startswith('PARTIAL CHECK: 1 passage holds forms that were not read')
+    full = str(tmp_path / 'full')
+    assert run_cli('import', os.path.join(FIX, 'two-exits.twee'), '--to', full).returncode == 0
+    r = run_cli('whatif', 'cut', 'Smith', '--store', full)
+    assert r.returncode == 1 and 'PARTIAL' not in r.stdout, r.stdout + r.stderr

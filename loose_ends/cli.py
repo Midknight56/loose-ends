@@ -52,20 +52,29 @@ def _findings(path, pre=None):
 PARTIAL = 3  # exit code: the check ran, but some passages hold forms that were not read
 
 
+def _partial(conn) -> list[dict]:
+    return [{'scene': r['scene'], 'unread': list(r['unread'])} for r in conn.execute(graph.query_text('43-partial')).fetchall()]
+
+
+def _print_partial(part: list[dict]) -> None:
+    """The partial notice, first, with each passage and the forms in it that were not read."""
+    if part:
+        print(f'PARTIAL CHECK: {len(part)} passage{" holds" if len(part) == 1 else "s hold"} forms that were not read. '
+              'Loose ends that depend on them can be missing or wrong:')
+        for p in part:
+            print(f'  {p["scene"]}: ' + '; '.join(p['unread']))
+
+
 def cmd_check(a):
     fs = _findings(a.store)
     conn = graph.load_memory(a.store)
     c = conn.execute(graph.query_text('41-counts')).fetchall()[0]
-    part = [{'scene': r['scene'], 'unread': list(r['unread'])} for r in conn.execute(graph.query_text('43-partial')).fetchall()]
+    part = _partial(conn)
     conn.close()
     if a.json:
         print(json.dumps({'partial': part, 'findings': [dict(f, detail=checks.detail(f)) for f in fs]}, indent=2))
     else:
-        if part:
-            print(f'PARTIAL CHECK: {len(part)} passage{" holds" if len(part) == 1 else "s hold"} forms that were not read. '
-                  'Loose ends that depend on them can be missing or wrong:')
-            for p in part:
-                print(f'  {p["scene"]}: ' + '; '.join(p['unread']))
+        _print_partial(part)
         print(f'{len(fs)} loose end{"" if len(fs) == 1 else "s"} in {c["scenes"]} scenes')
         if fs:
             rows = [[checks.LABEL[f['kind']], f['scene'] or '$' + f['fact'], checks.detail(f), _route_text(f['route'])] for f in fs]
@@ -103,10 +112,16 @@ def cmd_whatif(a):
     before = {(f['kind'], f['scene'], f['fact']) for f in _findings(a.store)}
     after = _findings(a.store, pre=pre)
     new = [f for f in after if (f['kind'], f['scene'], f['fact']) not in before]
+    conn = graph.load_memory(a.store)
+    part = _partial(conn)
+    conn.close()
+    _print_partial(part)
     print(f'{what}: {len(new)} new loose end{"" if len(new) == 1 else "s"} (the store is not changed)')
     if new:
         print(_table([[checks.LABEL[f['kind']], f['scene'] or '$' + f['fact'], _route_text(f['route'])] for f in new],
                      ['finding', 'scene or fact', 'proof route']))
+    if part:
+        return PARTIAL
     return 1 if new else 0
 
 
