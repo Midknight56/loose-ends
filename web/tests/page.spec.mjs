@@ -252,3 +252,15 @@ test('one rule for facts: computed sets, guarded lines and chained sets read the
   await expect(page.locator('#readfacts')).not.toContainText('$z');
   await expect(page.locator('#choices').getByRole('button', { name: /^Out/ })).toBeDisabled();
 });
+
+test('the forms the importer reads are listed beside "Open your story"', async ({ page }) => {
+  await open(page);
+  const forms = page.locator('.maptools #forms');
+  await expect(forms).toBeVisible();
+  await forms.locator('summary').click();
+  await expect(forms).toContainText('<<elseif>>');
+  await expect(forms).toContainText('(else-if:)[ ]');
+  await expect(forms).toContainText('set to true, a number other than 0, or some text');
+  await expect(forms).toContainText('listed for its passage, and the check is labelled partial');
+  await shot(page, '14-what-it-reads');
+});

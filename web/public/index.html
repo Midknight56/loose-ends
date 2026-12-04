@@ -28,6 +28,20 @@
         <button type="button" id="openbtn" class="open">Open your story</button>
         <button type="button" id="demobtn" hidden>Back to the demo</button>
         <input type="file" id="openfile" accept=".twee,.tw,.txt" hidden>
+        <details class="forms" id="forms">
+          <summary>What it reads</summary>
+          <div>
+            <p>A Twee 3 file (in Twine 2: Build, then Export as Twee). It reads a subset of Twine:</p>
+            <ul>
+              <li>Links: <code>[[Target]]</code>, <code>[[Label-&gt;Target]]</code>, <code>[[Target&lt;-Label]]</code>, <code>[[Label|Target]]</code>. A passage tagged <code>ending</code> is an ending.</li>
+              <li>SugarCube: <code>&lt;&lt;set $x to true&gt;&gt;</code>, and <code>&lt;&lt;if&gt;&gt;</code>, <code>&lt;&lt;elseif&gt;&gt;</code>, <code>&lt;&lt;else&gt;&gt;</code> read in order.</li>
+              <li>Harlowe: <code>(set: $x to true)</code>, <code>(put: 1 into $x)</code>, and <code>(if:)[ ]</code>, <code>(else-if:)[ ]</code>, <code>(else:)[ ]</code> hooks.</li>
+              <li>A fact is on when it is set to true, a number other than 0, or some text. A condition is <code>$x</code> or <code>$x is true</code>, joined by <code>and</code>.</li>
+              <li>A printed <code>$x</code> is a fact the line uses, when that line shows.</li>
+            </ul>
+            <p>Anything else is listed for its passage, and the check is labelled partial. Counters, random events and Twine's HTML files are not read.</p>
+          </div>
+        </details>
         <button type="button" id="zoomout" aria-label="Zoom out">−</button>
         <button type="button" id="zoomfit">Fit</button>
         <button type="button" id="zoomin" aria-label="Zoom in">+</button>
