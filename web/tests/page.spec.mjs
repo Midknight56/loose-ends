@@ -125,6 +125,8 @@ test('open your story: a local Twee file gets the same map, checks, reader and w
 
   await page.locator('#openfile').setInputFiles(fixture('two-exits.twee'));
   await expect(page.locator('#importnote')).toContainText('Every macro and branch in it was read.');
+  await expect(page.locator('#importnote')).not.toContainText('null');
+  await expect(page.locator('#importnote p')).toHaveCount(2);
   await expect(page.locator('#counter')).toContainText('1 loose end in 5 scenes');
   await expect(page.locator('.scene-node')).toHaveCount(5);
   expect(await cards(page)).toEqual([['gate_lock', 'Room', 'bread, iron']]);

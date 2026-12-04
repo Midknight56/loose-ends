@@ -12,7 +12,7 @@ for (const palette of ['chart', 'night', 'storm']) {
     await ready(page, `/?palette=${palette}`);
     await page.locator('#findings .card[data-kind="fact_skipped"]').getByRole('button', { name: 'Show the route' }).click();
     await page.waitForTimeout(600);
-    await page.screenshot({ path: path.join(shots, `palette-${palette}.png`) });
+    await page.screenshot({ path: path.join(shots, 'palettes', `palette-${palette}.png`) });
   });
 }
 

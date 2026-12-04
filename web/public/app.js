@@ -688,13 +688,13 @@ async function openStory(text, fileName) {
     if (!rows.scenes.length) throw new Error(`${fileName}: no passages found. Export the story from Twine as Twee.`);
     const title = story.title === 'Untitled' ? fileName.replace(/\.(twee|tw)$/i, '') : story.title;
     const unread = Object.entries(story.unreadNames).sort((a, b) => b[1] - a[1]);
-    note.replaceChildren(
+    note.replaceChildren(...[
       el('p', { text: `Read "${title}" from ${fileName}: ${plural(rows.scenes.length, 'scene')}, ${plural(rows.links.length + rows.bare.length, 'choice')}, ${plural(rows.facts.length, 'fact')}, start "${story.start}".` }),
       rows.missing.length ? el('p', { text: `${rows.missing.length} choice target${rows.missing.length === 1 ? ' was' : 's were'} never written: ${rows.missing.join(', ')}.` }) : null,
       unread.length
         ? el('div', {}, el('p', { class: 'warn', text: `${story.unreadMacros} macro${story.unreadMacros === 1 ? '' : 's'} or branch${story.unreadMacros === 1 ? ' was' : 'es were'} not read. The checks below do not see what they do:` }),
           el('ul', { class: 'unread' }, ...unread.map(([name, n]) => el('li', { text: `${name} ×${n}` }))))
-        : el('p', { text: 'Every macro and branch in it was read.' }));
+        : el('p', { text: 'Every macro and branch in it was read.' })].filter(Boolean));
     $('demobtn').hidden = false;
     await loadStory(seedScript(rows), title, false);
   } catch (e) {
