@@ -28,6 +28,7 @@
   --k-fact_never_set: #9a7400;
   --k-fact_skipped: #127a7a;
   --k-gate_lock: #2b55a3;
+  --k-stuck_visit: #a0307a;
   --font: "Georgia", "Iowan Old Style", "Palatino Linotype", serif;
   --font-ui: system-ui, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
@@ -58,6 +59,7 @@
   --k-fact_never_set: #f4d35e;
   --k-fact_skipped: #4fd1c5;
   --k-gate_lock: #7aa7ff;
+  --k-stuck_visit: #f78fd0;
   --font: system-ui, "Segoe UI", Roboto, sans-serif;
   --radius: 10px;
 }
@@ -86,6 +88,7 @@
   --k-fact_never_set: #b08900;
   --k-fact_skipped: #0c8599;
   --k-gate_lock: #364fc7;
+  --k-stuck_visit: #a61e4d;
   --font: system-ui, "Segoe UI", Roboto, sans-serif;
   --radius: 2px;
 }

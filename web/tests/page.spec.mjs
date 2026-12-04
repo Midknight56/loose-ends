@@ -114,17 +114,54 @@ test('what if: removing a fact keeps every scene', async ({ page }) => {
   await expect(page.locator('.scene-node')).toHaveCount(planted.scenes);
 });
 
+test('what if: a card replays in the edited copy, where a choice open in the story is shut', async ({ page }) => {
+  await open(page);
+  // in the story: the shortest route to the oil store, then up to the lamp room, where the lamp can be filled
+  await page.locator('.scene-node[data-scene="oil-store"]').click();
+  await page.getByRole('button', { name: 'Read the shortest route here' }).click();
+  await expect(page.locator('#readfacts')).toContainText('$has_oil');
+  await expect(page.locator('#readcopy')).toHaveText('');
+  const up = ['Climb the stairs', 'Keep climbing', 'Climb to the gallery', 'Go into the lamp room'];
+  for (const name of up) await page.getByRole('button', { name, exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Fill the lamp with oil' })).toBeEnabled();
+  // in the copy with no scene setting $has_oil: the same walk, and the choice is shut
+  await page.getByRole('tab', { name: 'What if' }).click();
+  await page.locator('#cutfact').selectOption('has_oil');
+  await page.getByRole('button', { name: 'Check without this fact' }).click();
+  const oil = page.locator('#whatifout .card[data-kind="trap"][data-scene="oil-store"]');
+  await oil.getByRole('button', { name: 'Read it' }).click();
+  await expect(page.locator('#readcopy')).toContainText('You are reading the edited copy: if no scene set $has_oil');
+  await expect(page.locator('#readfacts')).not.toContainText('$has_oil');
+  await expect(page.locator('#scene .warn')).toContainText('no way on leads to any ending');
+  for (const name of up) await page.getByRole('button', { name, exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Fill the lamp with oil' })).toBeDisabled();
+  await shot(page, '13-whatif-replay');
+});
+
 test('open your story: a local Twee file gets the same map, checks, reader and what if', async ({ page }) => {
   await open(page);
   await page.locator('#openfile').setInputFiles(fixture('conditions.twee'));
   await expect(page.locator('#importnote')).toContainText('Read "Conditions" from conditions.twee: 1 scene, 7 choices, 6 facts');
-  await expect(page.locator('#importnote')).toContainText('4 macros or branches were not read');
+  await expect(page.locator('#importnote')).toContainText('4 forms in 1 passage could not be read, so this check is partial');
   await expect(page.locator('#importnote .unread li')).toHaveCount(4);
   await expect(page.locator('#importnote')).toContainText('<<if>> condition not read (its links read as always open) ×1');
   await expect(page.locator('#counter')).toContainText('in 8 scenes');
+  await expect(page.locator('#counter')).toContainText('Partial check: 1 passage not read in full');
+  await expect(page.locator('#wasted')).toContainText('This check is partial: Start hold forms that were not read');
+
+  // the judge's story: both facts are set, so only the first branch shows, and the fog is never entered
+  await page.locator('#openfile').setInputFiles(fixture('judge-elseif.twee'));
+  await expect(page.locator('#importnote')).toContainText('Every macro, branch and set in it was read.');
+  await expect(page.locator('#counter')).toContainText('1 loose end in 3 scenes');
+  await expect(page.locator('#counter')).not.toContainText('Partial');
+  expect(await cards(page)).toEqual([['locked_out', 'Fog', null]]);
+  await page.getByRole('tab', { name: 'Read it' }).click();
+  await expect(page.getByRole('button', { name: 'Enter fog' })).toBeDisabled();
+  await expect(page.locator('#choices')).toContainText('closed by $pass');
+  await page.getByRole('tab', { name: 'Loose ends' }).click();
 
   await page.locator('#openfile').setInputFiles(fixture('two-exits.twee'));
-  await expect(page.locator('#importnote')).toContainText('Every macro and branch in it was read.');
+  await expect(page.locator('#importnote')).toContainText('Every macro, branch and set in it was read.');
   await expect(page.locator('#importnote')).not.toContainText('null');
   await expect(page.locator('#importnote p')).toHaveCount(2);
   await expect(page.locator('#counter')).toContainText('1 loose end in 5 scenes');

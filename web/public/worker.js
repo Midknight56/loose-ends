@@ -4,6 +4,7 @@
 // Stores in this worker (all in memory, all loaded from the same seed script):
 //   main  the story, for the map, the reader and search. Nothing writes to it.
 //   ask   the store behind the free Cypher box. A visitor may change it; "Reset" loads it again.
+//   edit  the copy changed by the last what-if, so its findings replay against that copy. Replaced by the next one.
 //   a fresh store for every what-if and every check, dropped after use (the browser build has no transactions).
 
 const engine = (file) => new URL(`./relate/${file}`, self.location.href).href;
@@ -51,7 +52,7 @@ function fresh(pre, fn) {
   }
 }
 
-const KINDS = ['unreachable', 'locked_out', 'trap', 'dead_stop', 'broken_link', 'fact_never_set', 'fact_skipped', 'gate_lock'];
+const KINDS = ['unreachable', 'locked_out', 'trap', 'stuck_visit', 'dead_stop', 'broken_link', 'fact_never_set', 'fact_skipped', 'gate_lock'];
 const MAX_STATES = 50000;
 const MAX_STEPS = 2000;
 
@@ -92,6 +93,10 @@ function collect(db) {
   }
   for (const r of rows(db, '26-gates')) {
     out.push({ kind: 'gate_lock', scene: r.scene, fact: r.missing.slice().sort().join(', ') || null,
+      closing: r.closing.slice().sort(), route: routeOf(db, '37-route-to-state', { key: r.state }) });
+  }
+  for (const r of rows(db, '28-stuck-visits')) {
+    out.push({ kind: 'stuck_visit', scene: r.scene, fact: null, held: r.held,
       route: routeOf(db, '37-route-to-state', { key: r.state }) });
   }
   const order = Object.fromEntries(KINDS.map((k, i) => [k, i]));
@@ -105,7 +110,10 @@ function collect(db) {
 }
 
 // Findings on a fresh copy, after the what-if statements in `pre` (the browser build has no transactions).
-const checks = (pre) => fresh(pre, (db) => { const states = play(db); return { findings: collect(db), states }; });
+const checks = (pre) => fresh(pre, (db) => {
+  const states = play(db);
+  return { findings: collect(db), states, partial: rows(db, '43-partial') };
+});
 const endings = () => fresh([], (db) => { play(db); return rows(db, '40-routes-to-endings'); });
 
 self.onmessage = async (event) => {
@@ -121,7 +129,12 @@ self.onmessage = async (event) => {
       dbs.ask = load();
       result = true;
     } else if (op === 'query') {
-      result = rows(dbs.main, event.data.name, event.data.params);
+      result = rows(dbs[event.data.db || 'main'], event.data.name, event.data.params);
+    } else if (op === 'edit') {
+      if (dbs.edit) dbs.edit.free();
+      dbs.edit = load();
+      for (const p of event.data.pre) rows(dbs.edit, p.query, p.params);
+      result = true;
     } else if (op === 'checks') {
       result = checks(event.data.pre);
     } else if (op === 'endings') {

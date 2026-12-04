@@ -30,6 +30,7 @@ const KIND = {
   unreachable: { label: 'Unreachable scene', glyph: '⊘', files: ['20-unreachable'] },
   locked_out: { label: 'Locked out: no reader can enter', glyph: '⊠', play: true, files: ['27-locked-out'] },
   trap: { label: 'Trap: no way to any ending', glyph: '↻', play: true, files: ['21-traps', '30-route'] },
+  stuck_visit: { label: 'Stuck visit: this reader can no longer reach an ending', glyph: '⤵', play: true, files: ['28-stuck-visits', '37-route-to-state'] },
   dead_stop: { label: 'Dead stop: no choice, not an ending', glyph: '■', play: true, files: ['22-dead-stops', '30-route'] },
   broken_link: { label: 'Broken link: scene never written', glyph: '✂', play: true, files: ['23-broken-links', '30-route'] },
   fact_never_set: { label: 'Fact needed but never set', glyph: '?', files: ['24-facts-never-set'] },
@@ -52,14 +53,20 @@ function detail(f) {
     case 'broken_link': return `Chosen from ${f.from.join(', ')}, but this scene was never written.`;
     case 'fact_never_set': return `Used at ${[...f.needed_at, ...f.assumed_at].join(', ')}, but no scene sets it.`;
     case 'fact_skipped': return `The text uses $${f.fact}, but a reader can arrive here without passing ${f.set_by.join(', ')}, the only scene that sets it.`;
-    case 'gate_lock': return `A reader can arrive here without ${(f.fact || '').split(', ').filter(Boolean).map((x) => '$' + x).join(' or ')}, and then every choice is shut.`;
+    case 'stuck_visit': return `A reader who arrives holding ${f.held.length ? dollars(f.held) : 'no facts'} can still move, but no choice from here leads to any ending. Other readers here can still finish.`;
+    case 'gate_lock': {
+      const parts = [];
+      if (f.fact) parts.push(`needs ${f.fact.split(', ').map((x) => '$' + x).join(' or ')}, which this reader does not hold`);
+      if (f.closing && f.closing.length) parts.push(`is closed by ${f.closing.map((x) => '$' + x).join(' or ')}, which this reader holds`);
+      return `A reader can arrive here and find every choice shut: each one ${parts.join(' or ')}.`;
+    }
     default: return '';
   }
 }
 
 // ---------- the worker, with a watchdog ----------
 // The browser build has no statement timeout and no cancel. So the page gives every request a time limit: 2 seconds
-// for a question, longer for loading a story and for a full check. When it passes, the page ends the worker and
+// for a typed question, 30 seconds for loading a story, a full check, and a ready question that runs the play walk. When it passes, the page ends the worker and
 // starts a new one, loaded from the same seed.
 
 const LIMIT_MS = 2000;
@@ -94,6 +101,7 @@ function call(op, data = {}, ms = LIMIT_MS) {
       worker.terminate();
       startWorker();
       reject(new Timeout(`No answer in ${ms / 1000} seconds`));
+      if (R.copy) R.copy.ready = false;
       try { await call('init', initData, LOAD_MS); } catch { /* reported by the next call */ }
     }, ms);
     pending.set(id, { resolve, reject, timer });
@@ -103,7 +111,7 @@ function call(op, data = {}, ms = LIMIT_MS) {
 
 // ---------- state ----------
 const S = { scenes: [], byName: {}, choices: [], out: {}, inn: {}, findings: [], states: 0, pos: {}, scale: 1, base: { w: 800, h: 400 },
-  raw: {}, questions: {}, queries: {}, flagged: {}, trapSet: new Set(), title: '', demo: true, demoSeed: '', facts: [] };
+  raw: {}, questions: {}, queries: {}, flagged: {}, trapSet: new Set(), partial: [], title: '', demo: true, demoSeed: '', facts: [] };
 
 async function loadText(url) {
   const r = await fetch(url);
@@ -165,6 +173,7 @@ async function loadStory(seed, title, demo) {
   const res = await call('checks', { pre: [] }, CHECK_MS);
   S.findings = res.findings;
   S.states = res.states;
+  S.partial = res.partial;
   S.trapSet = new Set(S.findings.filter((f) => f.kind === 'trap').map((f) => f.scene));
   markFindings();
   renderFindings();
@@ -382,13 +391,17 @@ function renderCounter() {
   const n = S.findings.length;
   const lost = wordsIn(['unreachable', 'locked_out']);
   const total = S.scenes.reduce((a, s) => a + s.words, 0);
+  const part = S.partial.length;
   $('counter').replaceChildren(`${n} loose end${n === 1 ? '' : 's'} in ${S.scenes.length} scenes`,
+    part ? el('small', { class: 'partial', text: `Partial check: ${plural(part, 'passage')} not read in full` }) : null,
     el('small', { text: `${lost} of ${total} words sit in scenes no reader can reach` }));
+  $('counter').classList.toggle('is-partial', part > 0);
   const endings = S.scenes.filter((s) => s.ending).length;
   const who = S.demo ? `The demo story, "${S.title}",` : `"${S.title}"`;
   $('wasted').textContent = `${who} has ${S.scenes.length} scenes, ${S.choices.length} choices and ${endings} ending${endings === 1 ? '' : 's'}. ` +
     `Every loose end below was found in your browser by Cypher queries over ${S.states} reader states ` +
-    '(a reader state is a scene plus the facts the reader holds there). Click one to see the route into it.';
+    '(a reader state is a scene plus the facts the reader holds there). A loose end a reader can reach comes with ' +
+    'the route into it.' + (part ? ` This check is partial: ${S.partial.map((p) => p.scene).join(', ')} hold forms that were not read, so loose ends that depend on them can be missing or wrong.` : '');
 }
 
 function routeLine(route) {
@@ -402,11 +415,11 @@ function routeLine(route) {
 }
 
 function queryText(k) {
-  const head = k.play ? '// First the play walk (queries 60 to 64) unfolds the story into reader states.\n\n' : '';
-  return head + k.files.map((n) => S.raw[n]).join('\n\n');
+  const head = k.play ? ['// First the play walk unfolds the story into reader states (61 and 62 repeat until no state is new, 64 until it marks none):', ...PLAY.map((n) => S.raw[n]), '// Then the check:'] : [];
+  return [...head, ...k.files.map((n) => S.raw[n])].join('\n\n');
 }
 
-function card(f) {
+function card(f, copy = null) {
   const k = KIND[f.kind];
   const who = f.scene || '$' + f.fact;
   const li = el('li', { class: 'card', style: `--kind: var(--k-${f.kind})`, 'data-kind': f.kind, 'data-scene': f.scene || '', 'data-fact': f.fact || '' });
@@ -417,7 +430,7 @@ function card(f) {
   else if (f.scene) acts.append(el('button', { type: 'button', text: 'Show on the map', onclick: () => { clearLight(); S.nodeEls[f.scene].classList.add('lit'); $('clearlight').hidden = false; scrollTo(f.scene); } }));
   acts.append(el('button', { type: 'button', class: 'quiet', text: 'Show the query', onclick: (e) => {
     pre.hidden = !pre.hidden; e.target.textContent = pre.hidden ? 'Show the query' : 'Hide the query'; } }));
-  if (f.route) acts.append(el('button', { type: 'button', class: 'quiet', text: 'Read it', onclick: () => { showTab('read'); replay(f.route); } }));
+  if (f.route) acts.append(el('button', { type: 'button', class: 'quiet', text: 'Read it', onclick: () => { showTab('read'); replay(f.route, copy); } }));
   else if (f.scene && !S.byName[f.scene]?.missing) acts.append(el('button', { type: 'button', class: 'quiet', text: 'Preview it', onclick: () => onNode(f.scene) }));
   li.append(...[
     el('h3', {}, el('span', { class: 'badge', 'aria-hidden': 'true', text: k.glyph }), k.label, el('span', { class: 'who', text: who })),
@@ -428,7 +441,7 @@ function card(f) {
 }
 
 function renderFindings() {
-  $('findings').replaceChildren(...S.findings.map(card));
+  $('findings').replaceChildren(...S.findings.map((f) => card(f)));
   if (!S.findings.length) $('findings').append(el('li', { class: 'card', text: 'No loose ends: every scene can be reached, and every reader can get to an ending.' }));
   $('legend').replaceChildren(
     ...Object.entries(KIND).map(([kind, k]) => el('li', {}, el('span', { class: 'badge', style: `--kind: var(--k-${kind})`, 'aria-hidden': 'true', text: k.glyph }), k.label.split(':')[0])),
@@ -436,28 +449,43 @@ function renderFindings() {
 }
 
 // ---------- read it ----------
-// The reader plays a route: it starts with no facts, takes choices one by one, and holds the facts each scene sets.
-// A click on the map only previews a scene; it is never a step on the route.
-const R = { at: null, facts: new Set(), trail: [] };
+// The reader plays a route: it starts with no facts, takes choices one by one, and holds the facts each scene sets
+// (a set inside a condition only when the condition holds on arrival). A choice is open when the reader holds its
+// needs and none of its blocks. A click on the map only previews a scene; it is never a step on the route.
+// A what-if card replays against the edited copy (R.copy), not the story.
+const R = { at: null, facts: new Set(), trail: [], copy: null };
 
 const startName = () => (S.scenes.find((s) => s.start) || S.scenes[0] || {}).name;
-const sceneRow = async (name) => (await call('query', { name: '52-scene', params: { scene: name } }))[0];
+async function sceneRow(name) {
+  if (R.copy) {
+    if (!R.copy.ready) { await call('edit', { pre: R.copy.pre }, LOAD_MS); R.copy.ready = true; }
+    return (await call('query', { name: '52-scene', params: { scene: name }, db: 'edit' }))[0];
+  }
+  return (await call('query', { name: '52-scene', params: { scene: name } }))[0];
+}
+const isOpen = (c, facts) => c.needs.every((f) => facts.has(f)) && !c.blocks.some((f) => facts.has(f));
 
 function setupReader() {
   $('readstart').onclick = () => startReading();
 }
 
 async function startReading() {
-  if (startName()) await replay([startName()]);
+  if (startName()) await replay([startName()], R.copy);
 }
 
 async function step(name) {
   R.trail.push(name);
-  if (S.byName[name] && !S.byName[name].missing) for (const f of (await sceneRow(name)).sets) R.facts.add(f);
+  if (!S.byName[name] || S.byName[name].missing) return;
+  const row = await sceneRow(name);
+  if (!row) return;
+  const base = new Set([...R.facts, ...row.sets.filter((x) => !x.needs.length && !x.blocks.length).map((x) => x.n)]);
+  for (const x of row.sets) if ((x.needs.length || x.blocks.length) && x.needs.every((f) => base.has(f)) && !x.blocks.some((f) => base.has(f))) base.add(x.n);
+  R.facts = base;
 }
 
-// Play a route from a fresh reader: no facts, empty trail, then each scene in turn.
-async function replay(route) {
+// Play a route from a fresh reader: no facts, empty trail, then each scene in turn. `copy` is a what-if copy.
+async function replay(route, copy = null) {
+  R.copy = copy;
   R.facts = new Set();
   R.trail = [];
   for (const n of route) await step(n);
@@ -498,6 +526,7 @@ async function show(name) {
   R.at = name;
   here(name);
   $('readmode').textContent = '';
+  $('readcopy').textContent = R.copy ? `You are reading the edited copy: ${R.copy.what}. Choices and facts come from that copy.` : '';
   const box = $('scene');
   const list = $('choices');
   if (s.missing) {
@@ -507,6 +536,12 @@ async function show(name) {
     return;
   }
   const row = await sceneRow(name);
+  if (!row) {
+    box.replaceChildren(el('h2', { text: s.title }), el('p', { class: 'warn', text: 'This scene is not in the edited copy.' }));
+    list.replaceChildren();
+    renderTrail();
+    return;
+  }
   const h = el('h2', { text: row.title + (row.ending ? '  ⚑' : '') });
   const parts = paragraphs(row.body, (bit) => {
     const ok = R.facts.has(bit.slice(1));
@@ -516,16 +551,18 @@ async function show(name) {
   for (const v of new Set(prose(row.body || '').match(/\$[A-Za-z_]\w*/g) || [])) if (!R.facts.has(v.slice(1))) warns.push(`This text uses ${v}, but nothing on your route set it.`);
   const choices = row.choices.filter((c) => c.target);
   if (!choices.length && !row.ending) warns.push('No choice here, and it is not an ending. The reader is stuck.');
-  if (S.trapSet.has(name)) warns.push('From here, no way on leads to any ending.');
-  const open = choices.filter((c) => c.needs.every((f) => R.facts.has(f)));
-  if (choices.length && !open.length) warns.push('Every choice here needs a fact your route never set. The reader is locked in.');
+  if ((R.copy ? R.copy.traps : S.trapSet).has(name)) warns.push('From here, no way on leads to any ending.');
+  const open = choices.filter((c) => isOpen(c, R.facts));
+  if (choices.length && !open.length) warns.push('Every choice here is shut for this reader. The reader is locked in.');
   box.replaceChildren(h, ...parts, ...warns.map((w) => el('p', { class: 'warn', text: w })));
   list.replaceChildren(...choices.map((c) => {
     const missingNeeds = c.needs.filter((f) => !R.facts.has(f));
+    const closing = c.blocks.filter((f) => R.facts.has(f));
     const b = el('button', { type: 'button', onclick: () => choose(c.target) }, c.choice,
       c.needs.length ? el('span', { class: 'need', text: `needs ${dollars(c.needs)}${missingNeeds.length ? ' (not set on your route)' : ''}` }) : null,
+      closing.length ? el('span', { class: 'need', text: `closed by ${dollars(closing)} (an earlier branch is shown instead)` }) : null,
       c.missing ? el('span', { class: 'need', text: 'never written' }) : null);
-    if (missingNeeds.length) b.disabled = true;
+    if (missingNeeds.length || closing.length) b.disabled = true;
     return el('li', {}, b);
   }));
   renderTrail();
@@ -537,12 +574,13 @@ async function preview(name) {
   if (!s) return;
   here(name);
   $('readmode').textContent = `Preview of ${name}. This is not a step on your route.`;
+  $('readcopy').textContent = '';
   const back = el('button', { type: 'button', class: 'quiet', text: 'Back to your route', onclick: () => show(R.at) });
   const go = el('button', { type: 'button', text: 'Read the shortest route here', onclick: async () => {
     go.disabled = true;
     try {
       const r = await call('route', { scene: name }, CHECK_MS);
-      if (r) await replay(r.route);
+      if (r) await replay(r.route, null);
       else { go.textContent = 'No reader can get here'; }
     } catch (e) { go.textContent = e.message; }
   } });
@@ -552,11 +590,12 @@ async function preview(name) {
     $('choices').replaceChildren();
     return;
   }
-  const row = await sceneRow(name);
+  const row = (await call('query', { name: '52-scene', params: { scene: name } }))[0];
   $('scene').replaceChildren(el('h2', { text: row.title + (row.ending ? '  ⚑' : '') }),
     ...paragraphs(row.body, (bit) => el('span', { class: 'var', text: bit })), acts);
   $('choices').replaceChildren(...row.choices.filter((c) => c.target).map((c) => el('li', { class: 'preview-choice' },
-    c.choice, c.needs.length ? el('span', { class: 'need', text: `needs ${dollars(c.needs)}` }) : null)));
+    c.choice, c.needs.length ? el('span', { class: 'need', text: `needs ${dollars(c.needs)}` }) : null,
+    c.blocks.length ? el('span', { class: 'need', text: `closed by ${dollars(c.blocks)}` }) : null)));
 }
 
 function renderTrail() {
@@ -581,13 +620,15 @@ async function whatIf(pre, what, scene) {
   document.querySelectorAll('.scene-node.cut').forEach((g) => g.classList.remove('cut'));
   try {
     const after = (await call('checks', { pre }, CHECK_MS)).findings;
+    const copy = { pre, what, ready: false, traps: new Set(after.filter((f) => f.kind === 'trap').map((f) => f.scene)) };
     const before = new Set(S.findings.map((f) => `${f.kind}|${f.scene}|${f.fact}`));
     const fresh = after.filter((f) => !before.has(`${f.kind}|${f.scene}|${f.fact}`));
     if (scene) S.nodeEls[scene]?.classList.add('cut');
     markFindings(fresh, 'whatif');
     markFindings(S.findings, 'flag');
     out.replaceChildren(el('h4', { text: `${what[0].toUpperCase()}${what.slice(1)}: ${fresh.length} new loose end${fresh.length === 1 ? '' : 's'}` }),
-      el('ol', { class: 'cards' }, ...fresh.map(card)));
+      el('p', { class: 'status', text: '"Read it" on these cards plays the route in the edited copy.' }),
+      el('ol', { class: 'cards' }, ...fresh.map((f) => card(f, copy))));
   } catch (e) {
     out.replaceChildren(el('p', { class: 'status bad', text: e.message }));
   }
@@ -609,6 +650,7 @@ const READY = [
   ['Which scenes does no link reach?', ['20-unreachable'], false],
   ['Which scenes trap the reader?', ['21-traps'], true],
   ['Where can every way out be shut?', ['26-gates'], true],
+  ['Where can a reader get stuck on one visit?', ['28-stuck-visits'], true],
   ['Which choices lead to a missing scene?', ['23-broken-links'], false],
   ['Which facts are never set?', ['24-facts-never-set'], false],
   ['Shortest playable route to each ending', ['40-routes-to-endings'], true],
@@ -638,7 +680,7 @@ async function runAsk(statements, shown, params, play = false) {
   } catch (e) {
     status.className = 'status bad';
     status.textContent = e instanceof Timeout
-      ? 'That query gave no answer in 2 seconds, so the page stopped it and started the engine again. Try a smaller question.'
+      ? `That query gave no answer in ${(play ? CHECK_MS : LIMIT_MS) / 1000} seconds, so the page stopped it and started the engine again. Try a smaller question.`
       : e.message;
   }
 }
@@ -692,9 +734,9 @@ async function openStory(text, fileName) {
       el('p', { text: `Read "${title}" from ${fileName}: ${plural(rows.scenes.length, 'scene')}, ${plural(rows.links.length + rows.bare.length, 'choice')}, ${plural(rows.facts.length, 'fact')}, start "${story.start}".` }),
       rows.missing.length ? el('p', { text: `${rows.missing.length} choice target${rows.missing.length === 1 ? ' was' : 's were'} never written: ${rows.missing.join(', ')}.` }) : null,
       unread.length
-        ? el('div', {}, el('p', { class: 'warn', text: `${story.unreadMacros} macro${story.unreadMacros === 1 ? '' : 's'} or branch${story.unreadMacros === 1 ? ' was' : 'es were'} not read. The checks below do not see what they do:` }),
+        ? el('div', {}, el('p', { class: 'warn', text: `${plural(story.unreadMacros, 'form')} in ${plural(story.scenes.filter((x) => Object.keys(x.unread).length).length, 'passage')} could not be read, so this check is partial. Loose ends that depend on them can be missing or wrong:` }),
           el('ul', { class: 'unread' }, ...unread.map(([name, n]) => el('li', { text: `${name} ×${n}` }))))
-        : el('p', { text: 'Every macro and branch in it was read.' })].filter(Boolean));
+        : el('p', { text: 'Every macro, branch and set in it was read.' })].filter(Boolean));
     $('demobtn').hidden = false;
     await loadStory(seedScript(rows), title, false);
   } catch (e) {
