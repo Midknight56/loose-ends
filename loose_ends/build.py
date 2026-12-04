@@ -14,7 +14,8 @@ from . import checks, graph
 def build(store: str, rl: str, seed: str, play_rl: str | None = None) -> None:
     nodes, rels = graph.read_rows(store)
     text = graph.seed_script(nodes, rels)
-    os.makedirs(os.path.dirname(seed), exist_ok=True)
+    if os.path.dirname(seed):
+        os.makedirs(os.path.dirname(seed), exist_ok=True)
     open(seed, 'w', encoding='utf-8', newline='\n').write(text)
     if os.path.exists(rl):
         os.remove(rl)

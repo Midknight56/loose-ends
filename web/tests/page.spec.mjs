@@ -149,8 +149,8 @@ test('open your story: a local Twee file gets the same map, checks, reader and w
   await expect(page.locator('#counter')).toContainText('Partial check: 1 passage not read in full');
   await expect(page.locator('#wasted')).toContainText('This check is partial: Start hold forms that were not read');
 
-  // the judge's story: both facts are set, so only the first branch shows, and the fog is never entered
-  await page.locator('#openfile').setInputFiles(fixture('judge-elseif.twee'));
+  // the branch order story: both facts are set, so only the first branch shows, and the fog is never entered
+  await page.locator('#openfile').setInputFiles(fixture('branch-order.twee'));
   await expect(page.locator('#importnote')).toContainText('Every macro, branch and set in it was read.');
   await expect(page.locator('#counter')).toContainText('1 loose end in 3 scenes');
   await expect(page.locator('#counter')).not.toContainText('Partial');

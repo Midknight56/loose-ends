@@ -18,9 +18,9 @@ def links(story, scene):
     return {c.target: (c.needs, c.blocks) for c in sc.choices}
 
 
-def test_judge_story_the_earlier_branch_wins():
+def test_branch_order_the_earlier_branch_wins():
     """Both facts are set, so Twine shows only the first branch. The fog link must not be open."""
-    st = parse('judge-elseif.twee')
+    st = parse('branch-order.twee')
     assert links(st, 'Start') == {'End': (['pass'], []), 'Fog': (['coin'], ['pass'])}
     assert st.unread_macros == 0
     conn = graph.memory_from_story(st)
@@ -95,3 +95,13 @@ def test_partial_check_has_its_own_exit_code(tmp_path):
 def test_the_demo_is_read_in_full():
     st = twee.parse(open(os.path.join(ROOT, 'story', 'harbour.twee'), encoding='utf-8').read())
     assert st.unread_macros == 0
+
+
+def test_build_takes_bare_file_names(tmp_path, monkeypatch):
+    store = str(tmp_path / 'story')
+    assert run_cli('import', os.path.join(FIX, 'key-loop.twee'), '--to', store).returncode == 0
+    monkeypatch.chdir(tmp_path)
+    from loose_ends.build import build
+    build(store, 'story.rl', 'story.cypher', 'story-play.rl')
+    for f in ('story.rl', 'story.cypher', 'story-play.rl'):
+        assert (tmp_path / f).exists(), f
