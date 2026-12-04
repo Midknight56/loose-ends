@@ -1,0 +1,11 @@
+:: StoryTitle
+Conditions
+
+:: StoryData
+{"start": "Start"}
+
+:: Start
+<<if $a>>[[Take A->One]]<<elseif $b is true>>[[Take B->Two]]<<else>>[[Take C->Three]]<</if>>
+<<if $coins gt 3>>[[Pay->Four]]<</if>>
+<<set $a to false>><<set $lamp to true>>
+(if: $c and $d)[ [[Take E->Five]] ](else-if: $e)[ [[Take F->Six]] ](else:)[ [[Take G->Seven]] ]
