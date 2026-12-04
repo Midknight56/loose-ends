@@ -11,7 +11,7 @@ holds there; `python -m loose_ends build` makes it). So every question below run
 The server offers two tools: `get_schema` and `read_cypher` (a statement and its parameters). Each question is a file
 in `queries/`, and `tests/test_mcp.py` asks every one of them through the real server and checks the answer below.
 
-An agent asked to add a branch to the story can ask these first:
+An agent asked to add a branch to the story can ask these first (13 questions):
 
 | Question | File | Parameters | Answer on the demo story |
 | --- | --- | --- | --- |
@@ -23,7 +23,9 @@ An agent asked to add a branch to the story can ask these first:
 | Which scenes does no link reach? | [`20-unreachable`](../queries/20-unreachable.cypher) | none | `old-letter`, `smugglers-cove` |
 | Which scenes do links reach, but no reader can enter? | [`27-locked-out`](../queries/27-locked-out.cypher) | none | `ferry`, `ferry-deck` |
 | Which scenes trap the reader? | [`21-traps`](../queries/21-traps.cypher) | none | `fog-1`, `fog-2`, `fog-3` |
-| Where can every way out be shut? | [`26-gates`](../queries/26-gates.cypher) | none | `boathouse`, missing `has_oar` |
+| Where can every way out be shut? | [`26-gates`](../queries/26-gates.cypher) | none | `boathouse`: each choice needs `has_oar` (`missing`); none is closed by a fact held (`closing`) |
+| Where can a reader still move, but never reach an ending, while other readers there can? | [`28-stuck-visits`](../queries/28-stuck-visits.cypher) | none | none in the demo (`tests/fixtures/key-loop.twee` has one, at `Hall`) |
+| Which passages hold forms the importer could not read (so the check is partial)? | [`43-partial`](../queries/43-partial.cypher) | none | none: the demo is read in full |
 | Which lines use a fact a reader can arrive without? | [`25-assumed-facts`](../queries/25-assumed-facts.cypher) | none | `gallery`, `keeper_name` |
 | What is the shortest playable route to each ending? | [`40-routes-to-endings`](../queries/40-routes-to-endings.cypher) | none | 3 routes; the one to `ending-relit` passes `oil-store` before `fill-lamp` |
 

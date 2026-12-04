@@ -7,34 +7,40 @@ Loose Ends finds the scenes no reader can reach, the gates that shut a reader in
 ## Judging criteria at a glance
 
 **Creativity.** Loose Ends unfolds a branching story inside Relate into reader states. Each `(:State)` node is a scene
-plus the facts a reader holds when they stand there. Each `[:STEP]` is a choice that this reader can take, because
-they hold every fact it needs. On the demo that gives 803 states and 1,112 steps. A trap, a gate that shuts every way
-out, and a line that names a person the reader never met then become plain graph questions about those states, and
-each proof is a `shortestPath` that a reader can really follow. The story's folder of notes is the database too: add
+plus the facts a reader holds when they stand there. Each `[:STEP]` joins two states when one or more choices are
+open to that reader: they hold every fact the choice needs and none that closes it. On the demo that gives 803 states
+and 1,112 steps. A trap, a visit from which no ending can be reached, a gate that shuts every way out, and a line that
+names a person the reader never met then become plain graph questions about those states. For each one a reader can
+reach, the proof is a `shortestPath` that a reader can really follow. The story's folder of notes is the database too: add
 a choice to a note by hand, and the next check sees it.
 
 **Relate and connected context.** The graph ships three ways: a folder of markdown notes (the `markdown` codec store),
 one `.rl` file of 118,784 bytes, and a seed script of 29,022 bytes that Relate's WebAssembly build loads in the
-browser. A test loads all three and compares every node, every property, every relationship, every finding and every
-route. A fourth file, `store/harbour-play.rl`, holds the story plus its reader states, so all the checks run read
-only through the `relate` CLI and through Relate's own MCP server. The checks are 27 Cypher files, one statement each.
+browser. A test loads all three into Relate through the Python client and compares every node, every property,
+every relationship, every finding and every route; a browser test checks that the page finds the same loose ends. A
+fourth file, `store/harbour-play.rl`, holds the story plus its reader states, so the check files run read only through
+the `relate` CLI and through Relate's own MCP server. The walk that makes the states and the two "what if" edits write,
+inside a transaction that the CLI rolls back. The queries are 29 Cypher files, one statement each.
 They use variable length walks, `MERGE`, `shortestPath`, transactions with rollback, constraints and a full text index.
 
 **Functionality and completeness.** On the demo story (73 scenes, 113 choices, 3 endings, 8 facts) the checks find
 exactly the 12 loose ends in `tests/planted.json`, and the repaired copy has 0. Tests assert both. The CLI imports a
-Twine story (Twee 3), checks it, gives the shortest playable route into each fault and to each ending, and answers
-"what if I cut this scene" and "what if no scene set this fact". The page does the same on the demo or on a Twee file
-you open, and its reader replays any route from the start. 27 Python tests and 9 browser tests pass.
+Twine story (Twee 3), checks it, gives the shortest playable route into each loose end a reader can reach and to each
+ending, and answers "what if I cut this scene" and "what if no scene set this fact". The page does the same on the demo
+or on a Twee file you open, and its reader replays any route from the start, in the edited copy for a "what if". When
+the importer meets a form it cannot read, it names the passage, and the result is labelled partial. 39 Python tests and
+10 browser tests pass.
 
 **Usefulness.** A writer cannot read every route by hand. Choice of Games, a publisher of interactive novels, writes
 on its "We're Looking for Writers" page: "A player might read around 20% of those words on one playthrough." So a
 scene that no reader reaches, or a line that names a person some readers never met, hides well. In the demo, 92 of
-1,810 words sit in scenes no reader can reach. `check` exits 1 when it finds a loose end, so it can stop a writer's
-build script, and the page needs nothing but a browser.
+1,810 words sit in scenes no reader can reach. `check` exits 0 with no loose end, 1 with one, and 3 when the check is
+partial, so it can stop a writer's build script. The page needs nothing but a browser.
 
 **Documentation and reproducibility.** The README gives one complete Bash block and one complete PowerShell block,
 with the tested versions (Python 3.12.10, Relate 1.5.0, Node.js 24.19.0, Playwright 1.64.1) and the exit codes. A
-test clones the repo and runs both blocks line for line. Each prints the same 50 lines that the README shows. No key
+test clones the repo and runs both blocks line for line. Each prints the same 50 lines that the README shows. The
+same test then runs the README's "Your own story" commands (import, check, build) and compares their output too. No key
 and no account are needed anywhere.
 
 ## Inspiration
@@ -56,30 +62,34 @@ reader too, and that is the idea behind Loose Ends.
 
 ## What it does
 
-Loose Ends reads a branching story into a Relate graph and reports 8 kinds of loose end:
+Loose Ends reads a branching story into a Relate graph and reports 9 kinds of loose end:
 
-1. **Unreachable scene.** No chain of choices from the start leads to it. In the demo: `old-letter` and
-   `smugglers-cove`.
-2. **Locked out.** Choices lead to it, but every way in needs a fact no reader can hold by then. In the demo: the ferry
+1. **Unreachable scene.** No chain of links from the start leads to it, whatever the links need. In the demo:
+   `old-letter` and `smugglers-cove`.
+2. **Locked out.** Links lead to it, but no reader can enter it with the facts they can hold. In the demo: the ferry
    needs a permit that nobody gives you, so `ferry` and `ferry-deck` are locked out.
 3. **Trap.** A reader can get there, but on every visit no choice they can take leads on to an ending. In the demo: a
    fog path of 3 scenes that loop into each other.
-4. **Dead stop.** A reader can get there, it has no choice, and it is not an ending. In the demo: `old-pier`, where
+4. **Stuck visit.** A reader can arrive holding facts with which they can still move, but never reach an ending, while
+   other readers at the same scene can. The demo has none. A test story has one: a maze whose gate opens only for a
+   reader who fetched the key first.
+5. **Dead stop.** A reader can get there, it has no choice, and it is not an ending. In the demo: `old-pier`, where
    the boards give way.
-5. **Broken link.** A choice points at a scene that was never written. In the demo: the market offers the fish stall.
-6. **Fact never set.** A choice needs a fact, or a scene prints it, and no scene sets it. In the demo: `$has_permit`.
-7. **Fact skipped.** A scene prints a fact, and a reader can arrive there without it. In the demo: the gallery says
+6. **Broken link.** A choice points at a scene that was never written. In the demo: the market offers the fish stall.
+7. **Fact never set.** A choice needs a fact, or a scene prints it, and no scene sets it. In the demo: `$has_permit`.
+8. **Fact skipped.** A scene prints a fact, and a reader can arrive there without it. In the demo: the gallery says
    "$keeper_name is sitting against the wall", and a reader can arrive after 8 choices without passing the cottage,
    where you learn her name.
-8. **Gate lock.** A reader can arrive holding none of the facts the scene's choices need, so every way out is shut on
-   that visit. In the demo: the boathouse only lets you row out with an oar, and the slipway leads you in without one.
+9. **Gate lock.** A reader can arrive and find every choice shut: each one needs a fact this reader does not hold,
+   or is closed by one they do. In the demo: the boathouse only lets you row out with an oar, and the slipway leads you in without one.
 
 A gate lock is only reported when every exit is shut on the same visit. A room with a door that needs iron and a
 hatch that needs bread is fine for a reader who holds either one; it is a gate lock only if some reader can walk in
 holding neither. A test checks exactly that case.
 
 Each finding that a reader can reach comes with its proof: the shortest route from the start into the fault, where
-every choice on the route is open to the reader at that point. On the page, "Show the route" lights it on the story
+each move on the route is open to the reader at that point. An unreachable scene, a locked out scene and a fact never
+set have no route, because no reader gets there. On the page, "Show the route" lights it on the story
 map, and "Read it" plays it in the reader from a fresh start, so you can watch the reader arrive without the fact.
 
 There is also "what if". Cut a scene, and Loose Ends tells you what breaks before you cut it: in the demo, cutting the
@@ -93,13 +103,13 @@ The graph:
 
 | Thing | Form |
 | --- | --- |
-| A scene | `(:Scene {name, title, body, words, start, ending})` |
-| A choice | `(:Scene)-[:LEADS_TO {choice, needs}]->(:Scene)` |
+| A scene | `(:Scene {name, title, body, words, start, ending, unread})` |
+| A choice | `(:Scene)-[:LEADS_TO {choice, needs, blocks}]->(:Scene)` |
 | A fact | `(:Fact {name})` |
-| A scene sets a fact | `(:Scene)-[:SETS]->(:Fact)` |
+| A scene sets a fact | `(:Scene)-[:SETS {needs, blocks}]->(:Fact)` |
 | A scene's text uses a fact | `(:Scene)-[:ASSUMES]->(:Fact)` |
 | A reader state | `(:State {key, scene, facts, depth})-[:AT]->(:Scene)` |
-| A choice that reader can take | `(:State)-[:STEP]->(:State)` |
+| One or more choices that take that reader to the next state | `(:State)-[:STEP]->(:State)` |
 
 **The store is a folder of notes.** With Relate's markdown codec, each scene is a note in `store/harbour/Scene/`, and
 its frontmatter holds its choices as links. A choice with text and needs uses the map form: `choice: Board the
@@ -107,51 +117,56 @@ ferry`, `needs: [has_permit]`, `target: "[[Scene/ferry]]"`. The note's body is t
 reads like the story on GitHub. The importer writes everything through Cypher; Relate's codec writes the files.
 
 **The same graph as one file.** `python -m loose_ends build` reads the notes folder and writes `store/harbour.rl`,
-`store/harbour-play.rl` and `web/public/seed.cypher`. The browser build opens a store only in memory, so the page
-builds the graph from the script.
+`store/harbour-play.rl` and `web/public/seed.cypher`. The page loads the graph into an in-memory store from that
+script.
 
 **The play walk.** One statement puts a reader at the first scene with the facts it sets. A second statement takes
-every choice whose `needs` the reader holds, adds the facts the next scene sets, and `MERGE`s that state, so a state
-reached twice is stored once. A third opens the new states for the next round. On the demo, 24 rounds reach all 803
-states. Then the states at an ending are marked, and the mark spreads back one step per statement until it stops.
-A trap is a scene where no state carries the mark. A gate lock is a state with no step out at a scene that has
+every choice whose `needs` the reader holds and whose `blocks` they do not, adds the facts the next scene sets (a set
+inside a condition only when the condition holds), and `MERGE`s that state, so a state reached twice is stored once.
+A third opens the new states for the next round. On the demo the step statement runs 25 times; the last run adds
+nothing, and the walk stops with 803 states. Then the states at an ending are marked, and the mark spreads back one step per statement until it stops.
+A trap is a scene where no state carries the mark. A stuck visit is a state without the mark that still has a step
+out, at a scene where another state has the mark. A gate lock is a state with no step out at a scene that has
 choices. A skipped fact is a state at a scene whose text uses a fact the state does not hold.
 
 **Routes are `shortestPath` over states.** The route into a fault is the shortest path from the first state to the
-earliest state that shows it. Because a step exists only for an open choice, the route never takes a choice the reader
-cannot take. The route to `ending-relit` is 14 scenes and passes the oil store before it fills the lamp. A test
+earliest state that shows it. Because a step exists only where a choice is open, the route never makes a move the
+reader cannot make. The route to `ending-relit` is 14 scenes and passes the oil store before it fills the lamp. A test
 replays every route, choice by choice, and checks that each one is open with the facts held so far.
 
 **What if is a transaction.** The CLI opens a transaction, cuts the scene or removes the `SETS` links of a fact, runs
 the play walk and every check, and rolls back. A test hashes the store before and after, and checks that no state and
-no mark survived. In the browser, which has no transactions, the page loads a fresh copy in memory from the seed,
-changes it, checks it, and drops it.
+no mark survived. In the browser, the page loads a fresh copy into memory from the seed, changes it, and checks it.
+"Read it" on a "what if" card plays the route in that edited copy, and says so. A test reads the route to the lamp
+room in both: the lamp choice is open in the story and shut in the copy without `$has_oil`.
 
 **Search.** A full text index over scene titles and text backs the page's search box, with Relate's `SEARCH` clause.
 
 **Agents.** The README holds the MCP block for Relate's own server on the play store. No code of mine runs there.
-`docs/AGENT.md` lists 11 questions an agent can ask before it writes a new branch, such as "can a reader arrive at the
-gallery without `keeper_name`" (yes, after 8 choices). A test starts the real server and asks all 11.
+`docs/AGENT.md` lists 13 questions an agent can ask before it writes a new branch, such as "can a reader arrive at the
+gallery without `keeper_name`" (yes, after 8 choices). A test starts the real server and asks all 13.
 
 ## The page
 
-The page is static files. The Relate engine runs in a module worker. A question gets 2 seconds; loading a story and a
-full check get 30 seconds. When a request runs over, the page ends the worker, starts a new one from the seed, and
-says so. A test sends a runaway query and checks that the page answers the next question.
+The page is static files. The Relate engine runs in a module worker. A typed question gets 2 seconds. Loading a
+story, a full check, and a ready question that runs the play walk get 30 seconds. When a request runs over, the page
+ends the worker, starts a new one from the seed, and says which limit it hit. A test sends a runaway query and checks that the page answers the next question.
 
 - **The story map.** Scenes are boxes in columns by their distance from the start, choices are arrows, endings are
   rounded and flagged, and a choice that needs a fact is dashed. Every kind of loose end has its own colour and its
   own icon, so colour is never the only signal.
-- **Loose ends.** One card per finding, with the plain reason, the route, "Show the route", "Show the query" (the exact
-  Cypher it ran) and "Read it".
+- **Loose ends.** One card per finding, with the plain reason, the route, "Show the route", "Show the query" (the
+  Cypher files it ran, with the play walk files) and "Read it". When the import was partial, the counter says
+  "Partial check" and names the passages.
 - **Read it.** Play the story by clicking choices. The facts you pick up are listed. A choice that needs a fact you do
-  not hold is greyed out, and a printed fact you never picked up is marked red. "Read it" on a finding plays that
+  not hold, or that a fact you hold closes, is greyed out, and a printed fact you never picked up is marked red. "Read it" on a finding plays that
   finding's route from a fresh start. A click on the map shows a preview of that scene and says so; it never adds a
   step to your route.
 - **What if.** Cut a scene or stop a fact being set. The new loose ends appear on the map with dashed outlines.
-- **Ask the graph.** 6 ready questions, a search box and free Cypher.
+- **Ask the graph.** 7 ready questions, a search box and free Cypher.
 - **Open your story.** Pick a `.twee` file. The page reads it in the tab (nothing is uploaded; there is no server),
-  lists every macro or branch it could not read, and then runs the same map, loose ends, reader and what if on it.
+  lists the forms it could not read for each passage, and then runs the same map, loose ends, reader and what if on
+  it.
 
 ## The CLI
 
@@ -165,47 +180,51 @@ python -m loose_ends whatif without-fact has_oil
 python -m loose_ends build
 ```
 
-`check` prints a table and exits 1 when there is a loose end; `--json` prints the same as JSON. `route gallery` also
-prints the facts the reader holds on arrival. `import` lists every macro and branch it did not read, by name.
+`check` prints a table and exits 1 when there is a loose end, 0 when there is none, and 3 when the check is partial;
+`--json` prints the same as JSON. `route gallery` also prints the facts the reader holds on arrival. `import` lists the
+forms it did not read, by name, for each passage.
 
 The importer reads the four Twee link forms, `StoryData` for the start, passages tagged `ending`, SugarCube `<<set>>`,
-`<<if>>` and `<<elseif>>`, Harlowe `(set:)`, `(put:)`, `(if:)[ ]` and `(else-if:)[ ]`, and a `$fact` printed in the
-text. A condition is read when it is one or more facts joined by "and". Anything else is counted by name: another
-macro, another kind of condition, an `else` branch, or a set to false. The page's reader and the CLI's reader are two
-programs, so a test runs both on 6 stories and checks that they give the same rows.
+`<<if>>`, `<<elseif>>` and `<<else>>`, Harlowe `(set:)`, `(put:)`, `(if:)[ ]`, `(else-if:)[ ]` and `(else:)[ ]`, and a
+`$fact` printed in the text. Branches are read in order: a later branch also needs each earlier one to be false, and a
+link or a set inside a branch keeps its condition. A condition is read when it is one or more facts joined by "and".
+Anything else is listed by name, and the check is partial: another macro, another kind of condition, a branch after a
+condition with "and", or a set to false. The page's reader and the CLI's reader are two programs, so a test runs both
+on 10 stories and checks that they give the same rows.
 
 ## How I built it
 
 I wrote the demo story first, "The Harbour Light": the night the lighthouse goes dark with 6 boats still out. It has
 72 written scenes, 3 endings and 10 faults planted on purpose. They give 12 loose ends, because the missing permit
-also locks out the 2 ferry scenes. A script writes the repaired copy with 8 edits. Each test was first run on a broken
-version and seen to fail, and the failing and passing counts are in the commit messages.
+also locks out the 2 ferry scenes. A script writes the repaired copy with 8 edits. For the fixes after each test
+round, the new tests were first run on the old code and seen to fail, and the commit messages give those counts.
 
-Every Relate run during the build went through a small guard that puts the process in a Windows job with a hard
-memory cap and a time limit. That guard earned its place.
+I ran Relate during the build through a small guard that puts the process in a Windows job with a hard memory cap and
+a time limit. That guard earned its place.
 
 ## Challenges I ran into
 
-**The first version ignored what the reader carries.** It walked the links alone. Judges in a test round pointed out
-what that missed: the ferry counted as reachable although no reader can board it, the route to the relit ending
-skipped the oil store and then filled the lamp, and a hall with two exits that need different facts was called a
-lock although every reader holds one of them. So I rebuilt the checks on reader states, and each of those cases is now
-a test.
+**The first version ignored what the reader carries.** It walked the links alone. Test readers pointed out what that
+missed: the ferry counted as reachable although no reader can board it, the route to the relit ending skipped the oil
+store and then filled the lamp, and a hall with two exits that need different facts was called a lock although every
+reader holds one of them. So I rebuilt the checks on reader states, and each of those cases is now a test.
+
+**Branch order.** A later test reader wrote a story where both facts are set, so Twine shows only the first branch of
+an `<<if>>`, but the importer opened the `<<elseif>>` link too. Now each branch also needs the earlier ones to be false,
+a set inside a branch keeps its condition, and a form the importer cannot apply makes the check partial. That story is
+a test in both importers.
 
 **A long walk over states eats memory.** A backward walk with a variable length pattern over the 803 states hit the
 guard's 1,500 MB cap in 1.6 seconds, because it lists paths. The same question asked one step at a time, repeated
 until nothing changes, takes a few milliseconds. A lint test now refuses any walk over states outside
 `shortestPath`. Earlier in the build I had found a second unsafe shape: a filter right after a walk ran inside the
-walk. The lint refuses that too. On the demo the slowest of the 27 query files takes 3.83 milliseconds.
-
-**Map form links need a plain link.** Relate's markdown codec only reads links with properties under a key if some
-note also has a plain link under that key. The importer writes a choice with no label text and no needs as a plain
-link, and the demo story has 3 of them.
+walk. The lint refuses that too.
 
 ## Accomplishments that I'm proud of
 
 - The checks find the 12 loose ends and nothing else, on all 3 forms of the store, with the same routes.
-- Every route is one a reader can play: a test replays each one, choice by choice, with the facts held so far.
+- Every route is one a reader can play: a test replays each one, step by step, with the facts held so far, and each
+  "what if" route in its edited copy.
 - The page checks your own Twine story with no install and no upload.
 - The notes folder round trips: a choice added by hand to a note is seen by the next check.
 

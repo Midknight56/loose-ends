@@ -59,8 +59,10 @@ def test_agent_questions_over_mcp():
         assert [r['scene'] for r in m.cypher('20-unreachable')] == ['old-letter', 'smugglers-cove']
         assert [r['scene'] for r in m.cypher('27-locked-out')] == ['ferry', 'ferry-deck']
         assert [r['scene'] for r in m.cypher('21-traps')] == ['fog-1', 'fog-2', 'fog-3']
-        assert [(r['scene'], r['missing']) for r in m.cypher('26-gates')] == [('boathouse', ['has_oar'])]
+        assert [(r['scene'], r['missing'], r['closing']) for r in m.cypher('26-gates')] == [('boathouse', ['has_oar'], [])]
         assert [(r['scene'], r['fact']) for r in m.cypher('25-assumed-facts')] == [('gallery', 'keeper_name')]
+        assert m.cypher('28-stuck-visits') == []
+        assert m.cypher('43-partial') == []
         ends = {r['ending']: r['route'] for r in m.cypher('40-routes-to-endings')}
         assert sorted(ends) == ['ending-beacon', 'ending-relit', 'ending-shelter']
         assert ends['ending-relit'].index('oil-store') < ends['ending-relit'].index('fill-lamp')
