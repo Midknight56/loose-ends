@@ -415,8 +415,8 @@ function routeLine(route) {
 }
 
 function queryText(k) {
-  const head = k.play ? ['// First the play walk unfolds the story into reader states (61 and 62 repeat until no state is new, 64 until it marks none):', ...PLAY.map((n) => S.raw[n]), '// Then the check:'] : [];
-  return [...head, ...k.files.map((n) => S.raw[n])].join('\n\n');
+  const walk = k.play ? ['// It reads the reader states that the play walk made first (61 and 62 repeat until no state is new, 64 until it marks none):', ...PLAY.map((n) => S.raw[n])] : [];
+  return ['// The check:', ...k.files.map((n) => S.raw[n]), ...walk].join('\n\n');
 }
 
 function card(f, copy = null) {

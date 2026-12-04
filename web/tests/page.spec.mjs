@@ -45,6 +45,7 @@ test('a click on a loose end lights its route on the map', async ({ page }) => {
   await skipped.getByRole('button', { name: 'Show the query' }).click();
   await expect(skipped.locator('pre')).toContainText('play walk');
   await expect(skipped.locator('pre')).toContainText('NOT f.name IN x.facts');
+  expect((await skipped.locator('pre').textContent()).startsWith('// The check:')).toBe(true);
 });
 
 test('reading from the start can fall into the fog trap and meet an unset fact', async ({ page }) => {
