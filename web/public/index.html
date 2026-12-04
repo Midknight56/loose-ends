@@ -25,6 +25,9 @@
     <section class="mapbox" aria-label="Story map">
       <div class="maptools">
         <span id="storytitle" class="storytitle"></span>
+        <button type="button" id="openbtn" class="open">Open your story</button>
+        <button type="button" id="demobtn" hidden>Back to the demo</button>
+        <input type="file" id="openfile" accept=".twee,.tw,.txt" hidden>
         <button type="button" id="zoomout" aria-label="Zoom out">−</button>
         <button type="button" id="zoomfit">Fit</button>
         <button type="button" id="zoomin" aria-label="Zoom in">+</button>
@@ -37,12 +40,13 @@
     <section class="panel">
       <nav class="tabs" role="tablist">
         <button role="tab" id="tab-findings" aria-selected="true" data-tab="findings">Loose ends</button>
-        <button role="tab" id="tab-read" aria-selected="false" data-tab="read">Read from here</button>
+        <button role="tab" id="tab-read" aria-selected="false" data-tab="read">Read it</button>
         <button role="tab" id="tab-whatif" aria-selected="false" data-tab="whatif">What if</button>
         <button role="tab" id="tab-ask" aria-selected="false" data-tab="ask">Ask the graph</button>
       </nav>
 
       <div class="pane" id="pane-findings" role="tabpanel">
+        <div class="importnote" id="importnote" aria-live="polite" hidden></div>
         <p class="note" id="wasted"></p>
         <ol class="cards" id="findings"></ol>
       </div>
@@ -52,18 +56,19 @@
           <button type="button" id="readstart">Start again</button>
           <span class="facts" id="readfacts"></span>
         </div>
+        <p class="readmode" id="readmode" aria-live="polite"></p>
         <article class="scene" id="scene"></article>
         <ol class="choices" id="choices"></ol>
         <p class="trail" id="trail"></p>
       </div>
 
       <div class="pane" id="pane-whatif" role="tabpanel" hidden>
-        <p class="note">Try a change before you make it. The story is copied, changed and checked in memory. Nothing is saved.</p>
+        <p class="note">Try a change before you make it. The story is copied, changed and checked again in memory. Nothing is saved.</p>
         <label class="field">Cut a scene
           <select id="cutscene"></select>
         </label>
         <button type="button" id="cutgo">Check without this scene</button>
-        <label class="field">Remove a fact (as if no scene set it)
+        <label class="field">Remove a fact (every scene stays, but none sets it)
           <select id="cutfact"></select>
         </label>
         <button type="button" id="factgo">Check without this fact</button>
@@ -91,7 +96,8 @@
 
   <footer class="foot">
     <p>Runs in your browser on Relate's WebAssembly build. No server, no account, no key.
-      The same graph is in the repo as a folder of notes and as one <code>.rl</code> file.</p>
+      A story you open is read in this tab only and is never uploaded.
+      The demo graph is in the repo as a folder of notes and as one <code>.rl</code> file.</p>
   </footer>
   <script type="module" src="app.js"></script>
 </body>

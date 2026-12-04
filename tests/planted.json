@@ -63,5 +63,10 @@
       "boathouse",
       "has_oar"
     ]
-  ]
+  ],
+  "whatif": {
+    "cut lighthouse-door": 21,
+    "without has_oil": 23,
+    "without boat_count": 1
+  }
 }

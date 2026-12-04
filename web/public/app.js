@@ -1,5 +1,7 @@
 // Loose Ends try-it page. Every question to the graph is a file in queries/, run by the Relate engine in worker.js.
 
+import { parse, storyRows, seedScript } from './twee.js';
+
 const params = new URLSearchParams(location.search);
 if (['chart', 'night', 'storm'].includes(params.get('palette'))) document.documentElement.dataset.palette = params.get('palette');
 
@@ -22,34 +24,47 @@ const svgEl = (tag, attrs = {}) => {
   return e;
 };
 
+// The play walk runs before every check that reads reader states (queries 60 to 64).
+const PLAY = ['60-play-start', '61-play-step', '62-play-advance', '63-play-mark-can-end', '64-play-spread-can-end'];
 const KIND = {
   unreachable: { label: 'Unreachable scene', glyph: '⊘', files: ['20-unreachable'] },
-  trap: { label: 'Trap: no way to any ending', glyph: '↻', files: ['10-mark-reachable', '11-mark-can-end', '21-traps', '30-route'] },
-  dead_stop: { label: 'Dead stop: no choice, not an ending', glyph: '■', files: ['22-dead-stops', '30-route'] },
-  broken_link: { label: 'Broken link: scene never written', glyph: '✂', files: ['23-broken-links', '30-route'] },
+  locked_out: { label: 'Locked out: no reader can enter', glyph: '⊠', play: true, files: ['27-locked-out'] },
+  trap: { label: 'Trap: no way to any ending', glyph: '↻', play: true, files: ['21-traps', '30-route'] },
+  dead_stop: { label: 'Dead stop: no choice, not an ending', glyph: '■', play: true, files: ['22-dead-stops', '30-route'] },
+  broken_link: { label: 'Broken link: scene never written', glyph: '✂', play: true, files: ['23-broken-links', '30-route'] },
   fact_never_set: { label: 'Fact needed but never set', glyph: '?', files: ['24-facts-never-set'] },
-  fact_skipped: { label: 'Fact assumed, but a route skips it', glyph: '↷', files: ['25-assumed-facts', '31-remove-setters', '30-route'] },
-  gate_lock: { label: 'Gate can lock the reader in', glyph: '#', files: ['26-gates', '31-remove-setters', '30-route'] },
+  fact_skipped: { label: 'Fact used, but a reader can arrive without it', glyph: '↷', play: true, files: ['25-assumed-facts', '37-route-to-state'] },
+  gate_lock: { label: 'Gate locks the reader in', glyph: '#', play: true, files: ['26-gates', '37-route-to-state'] },
 };
 
+const dollars = (xs) => xs.map((x) => '$' + x).join(', ');
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+// The same sentences as loose_ends/checks.py detail().
 function detail(f) {
   switch (f.kind) {
-    case 'unreachable': return 'No route from the start leads here.';
-    case 'trap': return 'A reader can get here, but no way on leads to any ending.';
+    case 'unreachable': return 'No chain of choices from the start leads here.';
+    case 'locked_out': return f.needs && f.needs.length
+      ? `Every way in needs ${dollars(f.needs)}, and no reader can hold it by then.`
+      : 'Every way in comes through scenes no reader can enter.';
+    case 'trap': return 'A reader can get here, but on every visit no way on leads to any ending.';
     case 'dead_stop': return 'No choice here, and it is not an ending: the reader is stuck.';
     case 'broken_link': return `Chosen from ${f.from.join(', ')}, but this scene was never written.`;
     case 'fact_never_set': return `Used at ${[...f.needed_at, ...f.assumed_at].join(', ')}, but no scene sets it.`;
-    case 'fact_skipped': return `The text uses $${f.fact}, but this route never passes ${f.set_by.join(', ')}, the only scene that sets it.`;
-    case 'gate_lock': return `Every choice here needs ${f.fact}, and this route never sets it.`;
+    case 'fact_skipped': return `The text uses $${f.fact}, but a reader can arrive here without passing ${f.set_by.join(', ')}, the only scene that sets it.`;
+    case 'gate_lock': return `A reader can arrive here without ${dollars((f.fact || '').split(', ').filter(Boolean))}, and then every choice is shut.`;
     default: return '';
   }
 }
 
 // ---------- the worker, with a watchdog ----------
-// The browser build has no statement timeout and no cancel. So the page gives every request a time limit;
-// when it passes, the page ends the worker and starts a new one, loaded from the same seed.
+// The browser build has no statement timeout and no cancel. So the page gives every request a time limit: 2 seconds
+// for a question, longer for loading a story and for a full check. When it passes, the page ends the worker and
+// starts a new one, loaded from the same seed.
 
 const LIMIT_MS = 2000;
+const LOAD_MS = 30000;
+const CHECK_MS = 30000;
 let worker = null;
 let nextId = 0;
 const pending = new Map();
@@ -79,7 +94,7 @@ function call(op, data = {}, ms = LIMIT_MS) {
       worker.terminate();
       startWorker();
       reject(new Timeout(`No answer in ${ms / 1000} seconds`));
-      try { await call('init', initData, 30000); } catch { /* reported by the next call */ }
+      try { await call('init', initData, LOAD_MS); } catch { /* reported by the next call */ }
     }, ms);
     pending.set(id, { resolve, reject, timer });
     worker.postMessage({ id, op, ...data });
@@ -87,8 +102,8 @@ function call(op, data = {}, ms = LIMIT_MS) {
 }
 
 // ---------- state ----------
-const S = { scenes: [], byName: {}, choices: [], out: {}, inn: {}, findings: [], pos: {}, scale: 1, base: { w: 800, h: 400 },
-  raw: {}, questions: {}, flagged: {}, trapSet: new Set() };
+const S = { scenes: [], byName: {}, choices: [], out: {}, inn: {}, findings: [], states: 0, pos: {}, scale: 1, base: { w: 800, h: 400 },
+  raw: {}, questions: {}, queries: {}, flagged: {}, trapSet: new Set(), title: '', demo: true, demoSeed: '', facts: [] };
 
 async function loadText(url) {
   const r = await fetch(url);
@@ -103,38 +118,59 @@ function statementOf(text) {
 async function boot() {
   startWorker();
   const [seed, names] = await Promise.all([loadText('seed.cypher'), fetch('queries/index.json').then((r) => r.json())]);
-  const queries = {};
   await Promise.all(names.map(async (n) => {
     const t = await loadText('queries/' + n);
     const key = n.replace(/\.cypher$/, '');
     S.raw[key] = t.trim();
     S.questions[key] = t.split('\n')[0].replace(/^\/\/\s*/, '');
-    queries[key] = statementOf(t);
+    S.queries[key] = statementOf(t);
   }));
-  initData = { seed, queries };
-  await call('init', initData, 30000);
+  S.demoSeed = seed;
+  setupReader();
+  setupWhatIf();
+  setupAsk();
+  setupOpen();
+  await loadStory(seed, 'The Harbour Light', true);
+  document.body.dataset.ready = '1';
+  const tab = params.get('tab');
+  if (tab) showTab(tab);
+  if (params.get('scene')) preview(params.get('scene'));
+  if (params.get('light')) lightRoute(params.get('light').split(','));
+}
+
+// Load a story into the engine and draw everything again: the demo, or a story the visitor opened.
+async function loadStory(seed, title, demo) {
+  initData = { seed, queries: S.queries };
+  await call('init', initData, LOAD_MS);
+  S.title = title;
+  S.demo = demo;
   S.scenes = await call('query', { name: '50-map-scenes' });
   S.choices = await call('query', { name: '51-map-choices' });
+  S.facts = await call('facts');
+  S.byName = {}; S.out = {}; S.inn = {}; S.pos = {};
   for (const s of S.scenes) {
     if (s.missing) s.title = s.name.replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
-    S.byName[s.name] = s; S.out[s.name] = []; S.inn[s.name] = []; }
+    S.byName[s.name] = s; S.out[s.name] = []; S.inn[s.name] = [];
+  }
   for (const c of S.choices) { S.out[c.from].push(c); S.inn[c.to].push(c); }
+  $('storytitle').textContent = title;
+  $('counter').replaceChildren('Checking every route…');
+  $('findings').replaceChildren();
+  $('whatifout').replaceChildren();
+  $('askout').replaceChildren();
+  $('askstatus').textContent = '';
   layout();
   draw();
   fitHeight();
-  S.findings = await call('checks', { pre: [] }, 20000);
+  const res = await call('checks', { pre: [] }, CHECK_MS);
+  S.findings = res.findings;
+  S.states = res.states;
   S.trapSet = new Set(S.findings.filter((f) => f.kind === 'trap').map((f) => f.scene));
   markFindings();
   renderFindings();
   renderCounter();
-  setupReader();
-  setupWhatIf();
-  setupAsk();
-  document.body.dataset.ready = '1';
-  const tab = params.get('tab');
-  if (tab) showTab(tab);
-  if (params.get('scene')) readAt(params.get('scene'));
-  if (params.get('light')) lightRoute(params.get('light').split(','));
+  refreshWhatIf();
+  await startReading();
 }
 
 // ---------- map layout: columns by distance from the start ----------
@@ -335,20 +371,24 @@ function scrollTo(name) {
 }
 
 function onNode(name) {
-  readAt(name);
+  preview(name);
   showTab('read');
 }
 
 // ---------- findings ----------
+const wordsIn = (kinds) => S.findings.filter((f) => kinds.includes(f.kind)).reduce((a, f) => a + (S.byName[f.scene]?.words || 0), 0);
+
 function renderCounter() {
   const n = S.findings.length;
-  const lost = S.findings.filter((f) => f.kind === 'unreachable').reduce((a, f) => a + (S.byName[f.scene]?.words || 0), 0);
+  const lost = wordsIn(['unreachable', 'locked_out']);
   const total = S.scenes.reduce((a, s) => a + s.words, 0);
   $('counter').replaceChildren(`${n} loose end${n === 1 ? '' : 's'} in ${S.scenes.length} scenes`,
     el('small', { text: `${lost} of ${total} words sit in scenes no reader can reach` }));
-  $('wasted').textContent = `The demo story, "The Harbour Light", has ${S.scenes.length} scenes, ${S.choices.length} choices and 3 endings. ` +
-    'Every loose end below was found by a graph walk in your browser. Click one to see the route into it.';
-  $('storytitle').textContent = 'The Harbour Light';
+  const endings = S.scenes.filter((s) => s.ending).length;
+  const who = S.demo ? `The demo story, "${S.title}",` : `"${S.title}"`;
+  $('wasted').textContent = `${who} has ${S.scenes.length} scenes, ${S.choices.length} choices and ${endings} ending${endings === 1 ? '' : 's'}. ` +
+    `Every loose end below was found in your browser by Cypher queries over ${S.states} reader states ` +
+    '(a reader state is a scene plus the facts the reader holds there). Click one to see the route into it.';
 }
 
 function routeLine(route) {
@@ -361,18 +401,24 @@ function routeLine(route) {
   return p;
 }
 
+function queryText(k) {
+  const head = k.play ? '// First the play walk (queries 60 to 64) unfolds the story into reader states.\n\n' : '';
+  return head + k.files.map((n) => S.raw[n]).join('\n\n');
+}
+
 function card(f) {
   const k = KIND[f.kind];
   const who = f.scene || '$' + f.fact;
   const li = el('li', { class: 'card', style: `--kind: var(--k-${f.kind})`, 'data-kind': f.kind, 'data-scene': f.scene || '', 'data-fact': f.fact || '' });
   const pre = el('pre', { hidden: '' });
-  pre.textContent = k.files.map((n) => S.raw[n]).join('\n\n');
+  pre.textContent = queryText(k);
   const acts = el('div', { class: 'acts' });
   if (f.route) acts.append(el('button', { type: 'button', text: 'Show the route', onclick: () => lightRoute(f.route) }));
   else if (f.scene) acts.append(el('button', { type: 'button', text: 'Show on the map', onclick: () => { clearLight(); S.nodeEls[f.scene].classList.add('lit'); $('clearlight').hidden = false; scrollTo(f.scene); } }));
   acts.append(el('button', { type: 'button', class: 'quiet', text: 'Show the query', onclick: (e) => {
     pre.hidden = !pre.hidden; e.target.textContent = pre.hidden ? 'Show the query' : 'Hide the query'; } }));
-  if (f.scene && !S.byName[f.scene]?.missing) acts.append(el('button', { type: 'button', class: 'quiet', text: 'Read it', onclick: () => onNode(f.scene) }));
+  if (f.route) acts.append(el('button', { type: 'button', class: 'quiet', text: 'Read it', onclick: () => { showTab('read'); replay(f.route); } }));
+  else if (f.scene && !S.byName[f.scene]?.missing) acts.append(el('button', { type: 'button', class: 'quiet', text: 'Preview it', onclick: () => onNode(f.scene) }));
   li.append(...[
     el('h3', {}, el('span', { class: 'badge', 'aria-hidden': 'true', text: k.glyph }), k.label, el('span', { class: 'who', text: who })),
     el('p', { text: detail(f) }),
@@ -383,19 +429,44 @@ function card(f) {
 
 function renderFindings() {
   $('findings').replaceChildren(...S.findings.map(card));
-  const legend = $('legend');
-  legend.replaceChildren(
+  if (!S.findings.length) $('findings').append(el('li', { class: 'card', text: 'No loose ends: every scene can be reached, and every reader can get to an ending.' }));
+  $('legend').replaceChildren(
     ...Object.entries(KIND).map(([kind, k]) => el('li', {}, el('span', { class: 'badge', style: `--kind: var(--k-${kind})`, 'aria-hidden': 'true', text: k.glyph }), k.label.split(':')[0])),
     el('li', { text: '⚑ ending' }), el('li', { text: '- - - choice that needs a fact' }));
 }
 
-// ---------- read from here ----------
+// ---------- read it ----------
+// The reader plays a route: it starts with no facts, takes choices one by one, and holds the facts each scene sets.
+// A click on the map only previews a scene; it is never a step on the route.
 const R = { at: null, facts: new Set(), trail: [] };
 
+const startName = () => (S.scenes.find((s) => s.start) || S.scenes[0] || {}).name;
+const sceneRow = async (name) => (await call('query', { name: '52-scene', params: { scene: name } }))[0];
+
 function setupReader() {
-  $('readstart').onclick = () => { R.facts.clear(); R.trail = []; readAt(S.scenes.find((s) => s.start).name); };
+  $('readstart').onclick = () => startReading();
+}
+
+async function startReading() {
+  if (startName()) await replay([startName()]);
+}
+
+async function step(name) {
+  R.trail.push(name);
+  if (S.byName[name] && !S.byName[name].missing) for (const f of (await sceneRow(name)).sets) R.facts.add(f);
+}
+
+// Play a route from a fresh reader: no facts, empty trail, then each scene in turn.
+async function replay(route) {
+  R.facts = new Set();
   R.trail = [];
-  readAt(S.scenes.find((s) => s.start).name);
+  for (const n of route) await step(n);
+  await show(route[route.length - 1]);
+}
+
+async function choose(target) {
+  await step(target);
+  await show(target);
 }
 
 function prose(body) {
@@ -407,14 +478,26 @@ function prose(body) {
     .trim();
 }
 
-async function readAt(name) {
-  const s = S.byName[name];
-  if (!s) return;
+function paragraphs(body, mark) {
+  return prose(body || '').split(/\n\s*\n/).filter(Boolean).map((para) => {
+    const p = el('p');
+    para.split(/(\$[A-Za-z_]\w*)/).forEach((bit) => p.append(bit.startsWith('$') ? mark(bit) : bit));
+    return p;
+  });
+}
+
+function here(name) {
   document.querySelectorAll('.scene-node.here').forEach((g) => g.classList.remove('here'));
   S.nodeEls[name]?.classList.add('here');
   if (!document.querySelector('.scene-node.lit')) scrollTo(name);
+}
+
+async function show(name) {
+  const s = S.byName[name];
+  if (!s) return;
   R.at = name;
-  R.trail.push(name);
+  here(name);
+  $('readmode').textContent = '';
   const box = $('scene');
   const list = $('choices');
   if (s.missing) {
@@ -423,23 +506,14 @@ async function readAt(name) {
     renderTrail();
     return;
   }
-  const [row] = await call('query', { name: '52-scene', params: { scene: name } });
-  for (const f of row.sets) R.facts.add(f);
+  const row = await sceneRow(name);
   const h = el('h2', { text: row.title + (row.ending ? '  ⚑' : '') });
-  const parts = prose(row.body || '').split(/\n\s*\n/).filter(Boolean).map((para) => {
-    const p = el('p');
-    para.split(/(\$[A-Za-z_]\w*)/).forEach((bit) => {
-      if (bit.startsWith('$')) {
-        const f = bit.slice(1);
-        const ok = R.facts.has(f);
-        p.append(el('span', { class: 'var' + (ok ? '' : ' unset'), title: ok ? 'set on your route' : 'not set on your route', text: bit }));
-      } else p.append(bit);
-    });
-    return p;
+  const parts = paragraphs(row.body, (bit) => {
+    const ok = R.facts.has(bit.slice(1));
+    return el('span', { class: 'var' + (ok ? '' : ' unset'), title: ok ? 'set on your route' : 'not set on your route', text: bit });
   });
   const warns = [];
-  const proseVars = prose(row.body || '').match(/\$[A-Za-z_]\w*/g) || [];
-  for (const v of new Set(proseVars)) if (!R.facts.has(v.slice(1))) warns.push(`This text uses ${v}, but nothing on your route set it.`);
+  for (const v of new Set(prose(row.body || '').match(/\$[A-Za-z_]\w*/g) || [])) if (!R.facts.has(v.slice(1))) warns.push(`This text uses ${v}, but nothing on your route set it.`);
   const choices = row.choices.filter((c) => c.target);
   if (!choices.length && !row.ending) warns.push('No choice here, and it is not an ending. The reader is stuck.');
   if (S.trapSet.has(name)) warns.push('From here, no way on leads to any ending.');
@@ -448,75 +522,96 @@ async function readAt(name) {
   box.replaceChildren(h, ...parts, ...warns.map((w) => el('p', { class: 'warn', text: w })));
   list.replaceChildren(...choices.map((c) => {
     const missingNeeds = c.needs.filter((f) => !R.facts.has(f));
-    const b = el('button', { type: 'button', onclick: () => readAt(c.target) }, c.choice,
-      c.needs.length ? el('span', { class: 'need', text: `needs ${c.needs.map((f) => '$' + f).join(', ')}${missingNeeds.length ? ' (not set on your route)' : ''}` }) : null,
+    const b = el('button', { type: 'button', onclick: () => choose(c.target) }, c.choice,
+      c.needs.length ? el('span', { class: 'need', text: `needs ${dollars(c.needs)}${missingNeeds.length ? ' (not set on your route)' : ''}` }) : null,
       c.missing ? el('span', { class: 'need', text: 'never written' }) : null);
     if (missingNeeds.length) b.disabled = true;
     return el('li', {}, b);
   }));
-  $('readfacts').textContent = R.facts.size ? 'Facts set on your route: ' + [...R.facts].map((f) => '$' + f).join(', ') : 'No facts set yet.';
   renderTrail();
 }
 
+// A look at one scene, outside the route: its text and its choices, with no facts and no step taken.
+async function preview(name) {
+  const s = S.byName[name];
+  if (!s) return;
+  here(name);
+  $('readmode').textContent = `Preview of ${name}. This is not a step on your route.`;
+  const back = el('button', { type: 'button', class: 'quiet', text: 'Back to your route', onclick: () => show(R.at) });
+  const go = el('button', { type: 'button', text: 'Read the shortest route here', onclick: async () => {
+    go.disabled = true;
+    try {
+      const r = await call('route', { scene: name }, CHECK_MS);
+      if (r) await replay(r.route);
+      else { go.textContent = 'No reader can get here'; }
+    } catch (e) { go.textContent = e.message; }
+  } });
+  const acts = el('div', { class: 'acts' }, go, R.at ? back : null);
+  if (s.missing) {
+    $('scene').replaceChildren(el('h2', { text: s.title }), el('p', { class: 'warn', text: 'A choice leads here, but this scene was never written.' }), acts);
+    $('choices').replaceChildren();
+    return;
+  }
+  const row = await sceneRow(name);
+  $('scene').replaceChildren(el('h2', { text: row.title + (row.ending ? '  ⚑' : '') }),
+    ...paragraphs(row.body, (bit) => el('span', { class: 'var', text: bit })), acts);
+  $('choices').replaceChildren(...row.choices.filter((c) => c.target).map((c) => el('li', { class: 'preview-choice' },
+    c.choice, c.needs.length ? el('span', { class: 'need', text: `needs ${dollars(c.needs)}` }) : null)));
+}
+
 function renderTrail() {
+  $('readfacts').textContent = R.facts.size ? 'Facts set on your route: ' + dollars([...R.facts]) : 'No facts set yet.';
   $('trail').textContent = 'Your route: ' + R.trail.join(' › ');
 }
 
 // ---------- what if ----------
-function setupWhatIf() {
+function refreshWhatIf() {
   const written = S.scenes.filter((s) => !s.missing).map((s) => s.name).sort();
   $('cutscene').replaceChildren(...written.map((n) => el('option', { value: n, text: n })));
-  $('cutscene').value = 'lighthouse-door';
-  const facts = [...new Set(S.choices.flatMap((c) => c.needs).concat(S.findings.map((f) => f.fact).filter(Boolean)))];
-  const allFacts = new Set(facts);
-  for (const f of ['has_oil', 'has_oar', 'keeper_name', 'boat_count', 'boat_name']) allFacts.add(f);
-  $('cutfact').replaceChildren(...[...allFacts].sort().map((n) => el('option', { value: n, text: '$' + n })));
-  $('cutfact').value = 'has_oil';
-  $('cutgo').onclick = async () => {
+  $('cutscene').value = written.includes('lighthouse-door') ? 'lighthouse-door' : written[0] || '';
+  $('cutfact').replaceChildren(...S.facts.map((n) => el('option', { value: n, text: '$' + n })));
+  $('cutfact').value = S.facts.includes('has_oil') ? 'has_oil' : S.facts[0] || '';
+  $('factgo').disabled = !S.facts.length;
+}
+
+async function whatIf(pre, what, scene) {
+  const out = $('whatifout');
+  out.replaceChildren(el('p', { class: 'status', text: `Checking a copy ${what}…` }));
+  clearMarks('whatif');
+  document.querySelectorAll('.scene-node.cut').forEach((g) => g.classList.remove('cut'));
+  try {
+    const after = (await call('checks', { pre }, CHECK_MS)).findings;
+    const before = new Set(S.findings.map((f) => `${f.kind}|${f.scene}|${f.fact}`));
+    const fresh = after.filter((f) => !before.has(`${f.kind}|${f.scene}|${f.fact}`));
+    if (scene) S.nodeEls[scene]?.classList.add('cut');
+    markFindings(fresh, 'whatif');
+    markFindings(S.findings, 'flag');
+    out.replaceChildren(el('h4', { text: `${what[0].toUpperCase()}${what.slice(1)}: ${fresh.length} new loose end${fresh.length === 1 ? '' : 's'}` }),
+      el('ol', { class: 'cards' }, ...fresh.map(card)));
+  } catch (e) {
+    out.replaceChildren(el('p', { class: 'status bad', text: e.message }));
+  }
+}
+
+function setupWhatIf() {
+  $('cutgo').onclick = () => {
     const scene = $('cutscene').value;
-    const out = $('whatifout');
-    out.replaceChildren(el('p', { class: 'status', text: 'Checking a copy without ' + scene + '…' }));
-    clearMarks('whatif');
-    document.querySelectorAll('.scene-node.cut').forEach((g) => g.classList.remove('cut'));
-    try {
-      const after = await call('checks', { pre: [{ query: '32-cut-scene', params: { scene } }] }, 20000);
-      const before = new Set(S.findings.map((f) => `${f.kind}|${f.scene}|${f.fact}`));
-      const fresh = after.filter((f) => !before.has(`${f.kind}|${f.scene}|${f.fact}`));
-      S.nodeEls[scene]?.classList.add('cut');
-      markFindings(fresh, 'whatif');
-      markFindings(S.findings, 'flag');
-      out.replaceChildren(el('h4', { text: `If "${scene}" is cut: ${fresh.length} new loose end${fresh.length === 1 ? '' : 's'}` }),
-        el('ol', { class: 'cards' }, ...fresh.map(card)));
-    } catch (e) {
-      out.replaceChildren(el('p', { class: 'status bad', text: e.message }));
-    }
+    whatIf([{ query: '32-cut-scene', params: { scene } }], `if "${scene}" is cut`, scene);
   };
-  $('factgo').onclick = async () => {
+  $('factgo').onclick = () => {
     const fact = $('cutfact').value;
-    const out = $('whatifout');
-    out.replaceChildren(el('p', { class: 'status', text: 'Checking…' }));
-    try {
-      const rows = await call('without-fact', { fact }, 20000);
-      const reach = rows.filter((r) => r.route);
-      out.replaceChildren(el('h4', { text: `If no scene set $${fact}: ${reach.length} scene${reach.length === 1 ? '' : 's'} that use it can still be reached` }),
-        el('ol', { class: 'cards' }, ...rows.map((r) => el('li', { class: 'card', style: '--kind: var(--k-fact_skipped)' },
-          el('h3', {}, el('span', { class: 'who', text: r.scene })),
-          r.route ? routeLine(r.route) : el('p', { text: 'Cannot be reached without it.' }),
-          r.route ? el('div', { class: 'acts' }, el('button', { type: 'button', text: 'Show the route', onclick: () => lightRoute(r.route) })) : null))));
-    } catch (e) {
-      out.replaceChildren(el('p', { class: 'status bad', text: e.message }));
-    }
+    whatIf([{ query: '31-remove-setters', params: { fact } }], `if no scene set $${fact}`, null);
   };
 }
 
 // ---------- ask ----------
 const READY = [
-  ['Which scenes can no reader reach?', ['20-unreachable']],
-  ['Which scenes trap the reader?', ['10-mark-reachable', '11-mark-can-end', '21-traps']],
-  ['Which scenes stop with no choice?', ['22-dead-stops']],
-  ['Which choices lead to a missing scene?', ['23-broken-links']],
-  ['Which facts are never set?', ['24-facts-never-set']],
-  ['Shortest route to each ending', ['40-routes-to-endings']],
+  ['Which scenes does no link reach?', ['20-unreachable'], false],
+  ['Which scenes trap the reader?', ['21-traps'], true],
+  ['Where can every way out be shut?', ['26-gates'], true],
+  ['Which choices lead to a missing scene?', ['23-broken-links'], false],
+  ['Which facts are never set?', ['24-facts-never-set'], false],
+  ['Shortest playable route to each ending', ['40-routes-to-endings'], true],
 ];
 
 function table(res) {
@@ -527,7 +622,7 @@ function table(res) {
     el('tbody', {}, ...res.rows.map((r) => el('tr', {}, ...cols.map((c) => el('td', { text: fmt(r[c]) }))))));
 }
 
-async function runAsk(statements, shown, params) {
+async function runAsk(statements, shown, params, play = false) {
   const status = $('askstatus');
   const out = $('askout');
   status.className = 'status';
@@ -536,8 +631,9 @@ async function runAsk(statements, shown, params) {
   $('cypher').value = shown;
   try {
     let res = null;
-    for (const s of statements) res = await call('ask', { text: s, params: params || null });
-    status.textContent = `${res.rows.length} row${res.rows.length === 1 ? '' : 's'} in ${res.ms} ms`;
+    if (play) res = await call('ask', { texts: statements, params: params || null, play: true }, CHECK_MS);
+    else for (const s of statements) res = await call('ask', { texts: [s], params: params || null });
+    status.textContent = `${res.rows.length} row${res.rows.length === 1 ? '' : 's'} in ${res.ms} ms` + (play ? ' (after the play walk)' : '');
     out.replaceChildren(table(res));
   } catch (e) {
     status.className = 'status bad';
@@ -548,20 +644,62 @@ async function runAsk(statements, shown, params) {
 }
 
 function setupAsk() {
-  $('ready').replaceChildren(...READY.map(([label, files]) => el('button', { type: 'button', text: label,
-    onclick: () => runAsk(files.map((f) => statementOf(S.raw[f])), files.map((f) => S.raw[f]).join('\n\n')) })));
+  $('ready').replaceChildren(...READY.map(([label, files, play]) => el('button', { type: 'button', text: label,
+    onclick: () => runAsk(files.map((f) => S.queries[f]),
+      (play ? '// The play walk (queries 60 to 64) runs first, on a copy.\n\n' : '') + files.map((f) => S.raw[f]).join('\n\n'), null, play) })));
   $('askgo').onclick = () => {
     const text = $('cypher').value;
     const parts = text.split(/;\s*(?:\n|$)/).map(statementOf).filter(Boolean);
     runAsk(parts, text);
   };
-  $('askreset').onclick = async () => { await call('reset-ask', {}, 30000); $('askstatus').textContent = 'The store was loaded again from the seed.'; $('askout').replaceChildren(); };
+  $('askreset').onclick = async () => { await call('reset-ask', {}, LOAD_MS); $('askstatus').textContent = 'The store was loaded again from the seed.'; $('askout').replaceChildren(); };
   const search = () => {
     const q = $('search').value.trim() || 'lamp oil';
-    runAsk([statementOf(S.raw['42-search'])], S.raw['42-search'], { q });
+    runAsk([S.queries['42-search']], S.raw['42-search'], { q });
   };
   $('searchgo').onclick = search;
   $('search').addEventListener('keydown', (e) => { if (e.key === 'Enter') search(); });
+}
+
+// ---------- open your story ----------
+// The file is read in this tab only. Nothing is uploaded: there is no server.
+function setupOpen() {
+  $('openbtn').onclick = () => $('openfile').click();
+  $('openfile').onchange = async () => {
+    const file = $('openfile').files[0];
+    $('openfile').value = '';
+    if (file) await openStory(await file.text(), file.name);
+  };
+  $('demobtn').onclick = async () => {
+    $('importnote').replaceChildren();
+    $('importnote').hidden = true;
+    $('demobtn').hidden = true;
+    await loadStory(S.demoSeed, 'The Harbour Light', true);
+  };
+}
+
+async function openStory(text, fileName) {
+  const note = $('importnote');
+  note.hidden = false;
+  showTab('findings');
+  try {
+    const story = parse(text);
+    const rows = storyRows(story);
+    if (!rows.scenes.length) throw new Error(`${fileName}: no passages found. Export the story from Twine as Twee.`);
+    const title = story.title === 'Untitled' ? fileName.replace(/\.(twee|tw)$/i, '') : story.title;
+    const unread = Object.entries(story.unreadNames).sort((a, b) => b[1] - a[1]);
+    note.replaceChildren(
+      el('p', { text: `Read "${title}" from ${fileName}: ${plural(rows.scenes.length, 'scene')}, ${plural(rows.links.length + rows.bare.length, 'choice')}, ${plural(rows.facts.length, 'fact')}, start "${story.start}".` }),
+      rows.missing.length ? el('p', { text: `${rows.missing.length} choice target${rows.missing.length === 1 ? ' was' : 's were'} never written: ${rows.missing.join(', ')}.` }) : null,
+      unread.length
+        ? el('div', {}, el('p', { class: 'warn', text: `${story.unreadMacros} macro${story.unreadMacros === 1 ? '' : 's'} or branch${story.unreadMacros === 1 ? ' was' : 'es were'} not read. The checks below do not see what they do:` }),
+          el('ul', { class: 'unread' }, ...unread.map(([name, n]) => el('li', { text: `${name} ×${n}` }))))
+        : el('p', { text: 'Every macro and branch in it was read.' }));
+    $('demobtn').hidden = false;
+    await loadStory(seedScript(rows), title, false);
+  } catch (e) {
+    note.append(el('p', { class: 'status bad', text: e instanceof Timeout ? `The story did not load in ${LOAD_MS / 1000} seconds.` : e.message }));
+  }
 }
 
 // ---------- tabs ----------

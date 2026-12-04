@@ -12,7 +12,7 @@ const root = path.resolve(args[1] || path.join(here, 'public'));
 // --red serves a broken page on purpose (checks find nothing, no watchdog), to prove the page tests fail on it.
 const breakIt = (file, text) => {
   if (!red) return text;
-  if (file.endsWith('worker.js')) return text.replace('function checks(pre) {', 'function checks(pre) { return [];');
+  if (file.endsWith('worker.js')) return text.replace('const checks = (pre) => fresh(', 'const checks = (pre) => ({ findings: [], states: 0 }) || fresh(');
   if (file.endsWith('app.js')) return text.replace('const LIMIT_MS = 2000;', 'const LIMIT_MS = 600000;');
   return text;
 };

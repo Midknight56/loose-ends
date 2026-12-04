@@ -43,9 +43,9 @@ class Mcp:
         self.p.wait(10)
 
 
-@pytest.mark.skipif(not RELATE, reason='the relate binary is not on PATH (or RELATE_BIN)')
 def test_agent_questions_over_mcp():
     """Every question in docs/AGENT.md, asked through Relate's own read-only MCP server on the play store."""
+    assert RELATE, 'the relate binary is needed: put it on PATH or set RELATE_BIN (see the README)'
     m = Mcp(os.path.join(ROOT, 'store', 'harbour-play.rl'))
     try:
         tools = [t['name'] for t in m.call('tools/list', {})['tools']]

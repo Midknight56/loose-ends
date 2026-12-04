@@ -122,3 +122,17 @@ def test_removing_a_fact_keeps_every_scene():
         assert count() == n
     finally:
         conn.close()
+
+
+def test_whatif_counts_are_exact():
+    import json
+    want = json.load(open(os.path.join(ROOT, 'tests', 'planted.json'), encoding='utf-8'))['whatif']
+    conn = graph.load_memory(NOTES)
+    try:
+        before = set(checks.summary(checks.run(conn)))
+        new = lambda pre: [f for f in checks.summary(checks.run(conn, pre=pre)) if f not in before]
+        assert len(new([('32-cut-scene', {'scene': 'lighthouse-door'})])) == want['cut lighthouse-door']
+        assert len(new([('31-remove-setters', {'fact': 'has_oil'})])) == want['without has_oil']
+        assert new([('31-remove-setters', {'fact': 'boat_count'})]) == [('fact_never_set', None, 'boat_count')]
+    finally:
+        conn.close()

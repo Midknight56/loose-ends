@@ -126,10 +126,19 @@ self.onmessage = async (event) => {
       result = checks(event.data.pre);
     } else if (op === 'endings') {
       result = endings();
+    } else if (op === 'facts') {
+      result = exec(dbs.main, 'MATCH (f:Fact) RETURN f.name AS name ORDER BY name').rows.map((r) => r.name);
+    } else if (op === 'route') {
+      result = fresh([], (db) => { play(db); const r = rows(db, '30-route', { scene: event.data.scene }); return r.length ? r[0] : null; });
     } else if (op === 'ask') {
-      const t0 = performance.now();
-      const env = exec(dbs.ask, event.data.text, event.data.params);
-      result = { columns: env.columns, rows: env.rows, ms: Math.round(performance.now() - t0) };
+      // A play question runs on a fresh copy after the play walk; a typed question runs on the ask store.
+      const run = (db) => {
+        const t0 = performance.now();
+        let env = null;
+        for (const t of event.data.texts) env = exec(db, t, event.data.params);
+        return { columns: env.columns, rows: env.rows, ms: Math.round(performance.now() - t0) };
+      };
+      result = event.data.play ? fresh([], (db) => { play(db); return run(db); }) : run(dbs.ask);
     } else if (op === 'reset-ask') {
       dbs.ask.free();
       dbs.ask = load();

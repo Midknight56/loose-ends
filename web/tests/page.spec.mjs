@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..', '..');
 const planted = JSON.parse(fs.readFileSync(path.join(root, 'tests', 'planted.json'), 'utf8'));
+const fixture = (name) => path.join(root, 'tests', 'fixtures', name);
 const shots = process.env.SHOTS ? path.resolve(process.env.SHOTS) : null;
 const shot = async (page, name) => { if (shots) await page.screenshot({ path: path.join(shots, name + '.png') }); };
 
@@ -15,15 +16,19 @@ async function open(page, url = '/') {
   await page.goto(url);
   await page.waitForSelector('body[data-ready]', { timeout: 60000 });
   expect(await page.getAttribute('body', 'data-ready')).toBe('1');
+  await expect(page.locator('#counter')).toContainText('loose end', { timeout: 60000 });
   return errors;
 }
+
+const cards = (page, sel = '#findings') => page.locator(`${sel} .card[data-kind]`).evaluateAll((cs) =>
+  cs.map((c) => [c.dataset.kind, c.dataset.scene || null, c.dataset.fact || null]));
 
 test('the page shows the same graph and the same loose ends as the store', async ({ page }) => {
   const errors = await open(page);
   await expect(page.locator('#counter')).toContainText(`${planted.findings.length} loose ends in ${planted.scenes} scenes`);
   await expect(page.locator('.scene-node')).toHaveCount(planted.scenes);
-  const got = await page.locator('#findings .card').evaluateAll((cs) => cs.map((c) => [c.dataset.kind, c.dataset.scene || null, c.dataset.fact || null]));
-  expect(got).toEqual(planted.findings);
+  expect(await cards(page)).toEqual(planted.findings);
+  await expect(page.locator('#wasted')).toContainText('803 reader states');
   await shot(page, '01-first-view');
   expect(errors).toEqual([]);
 });
@@ -35,8 +40,10 @@ test('a click on a loose end lights its route on the map', async ({ page }) => {
   await expect(page.locator('.scene-node.lit')).toHaveCount(6);
   expect(await page.locator('.edge.lit').count()).toBeGreaterThanOrEqual(5);
   await shot(page, '02-route-lit');
-  await page.locator('#findings .card[data-kind="fact_skipped"]').getByRole('button', { name: 'Show the query' }).click();
-  await expect(page.locator('#findings .card[data-kind="fact_skipped"] pre')).toContainText('31-remove-setters'.length ? 'DETACH DELETE' : '');
+  const skipped = page.locator('#findings .card[data-kind="fact_skipped"]');
+  await skipped.getByRole('button', { name: 'Show the query' }).click();
+  await expect(skipped.locator('pre')).toContainText('play walk');
+  await expect(skipped.locator('pre')).toContainText('NOT f.name IN x.facts');
 });
 
 test('reading from the start can fall into the fog trap and meet an unset fact', async ({ page }) => {
@@ -46,6 +53,7 @@ test('reading from the start can fall into the fog trap and meet an unset fact',
   await page.getByRole('button', { name: 'Follow the edge into the fog' }).click();
   await expect(page.locator('#scene .warn')).toContainText('no way on leads to any ending');
   await page.getByRole('button', { name: 'Start again' }).click();
+  await expect(page.locator('#trail')).toHaveText('Your route: dock');
   for (const name of ['Take the cliff path', 'Climb the cliff path', 'Keep climbing', 'Go down to the lighthouse', 'Go inside', 'Climb the stairs', 'Keep climbing', 'Climb to the gallery']) {
     await page.getByRole('button', { name, exact: true }).click();
   }
@@ -53,16 +61,86 @@ test('reading from the start can fall into the fog trap and meet an unset fact',
   await shot(page, '03-reader-unset-fact');
 });
 
+test('"Read it" replays the route from a fresh reader, and a map click is only a preview', async ({ page }) => {
+  await open(page);
+  // walk somewhere first and pick up a fact, so a replay that kept old facts would show
+  await page.getByRole('tab', { name: 'Read it' }).click();
+  await page.getByRole('button', { name: 'Run to the harbour master' }).click();
+  await expect(page.locator('#readfacts')).toContainText('$boat_name');
+  await page.getByRole('tab', { name: 'Loose ends' }).click();
+  const gallery = page.locator('#findings .card[data-kind="fact_skipped"][data-scene="gallery"]');
+  const route = (await gallery.locator('.route').textContent()).split(' › ');
+  await gallery.getByRole('button', { name: 'Read it' }).click();
+  await expect(page.locator('#trail')).toHaveText('Your route: ' + route.join(' › '));
+  await expect(page.locator('#readfacts')).toHaveText('Facts set on your route: $boat_count');
+  await expect(page.locator('#scene .var.unset')).toHaveText('$keeper_name');
+  // a map click shows the scene, but the route and the facts stay as they were
+  await page.locator('.scene-node[data-scene="cottage"]').click();
+  await expect(page.locator('#readmode')).toHaveText('Preview of cottage. This is not a step on your route.');
+  await expect(page.locator('#trail')).toHaveText('Your route: ' + route.join(' › '));
+  await expect(page.locator('#readfacts')).toHaveText('Facts set on your route: $boat_count');
+  await page.getByRole('button', { name: 'Back to your route' }).click();
+  await expect(page.locator('#readmode')).toHaveText('');
+  // the gate: replayed, every choice is shut
+  await page.getByRole('tab', { name: 'Loose ends' }).click();
+  await page.locator('#findings .card[data-kind="gate_lock"]').getByRole('button', { name: 'Read it' }).click();
+  await expect(page.locator('#trail')).toHaveText('Your route: dock › slipway › boathouse');
+  await expect(page.locator('#scene .warn')).toContainText('The reader is locked in');
+  await expect(page.locator('#choices button:enabled')).toHaveCount(0);
+  await shot(page, '12-gate-replayed');
+});
+
 test('what if: cutting the lighthouse door makes new loose ends, and nothing is saved', async ({ page }) => {
   await open(page, '/?tab=whatif');
   await page.locator('#cutscene').selectOption('lighthouse-door');
   await page.getByRole('button', { name: 'Check without this scene' }).click();
-  await expect(page.locator('#whatifout h4')).toContainText('new loose ends');
-  const n = Number((await page.locator('#whatifout h4').textContent()).match(/: (\d+) new/)[1]);
-  expect(n).toBeGreaterThan(5);
+  await expect(page.locator('#whatifout h4')).toHaveText(`If "lighthouse-door" is cut: ${planted.whatif['cut lighthouse-door']} new loose ends`);
+  await expect(page.locator('#whatifout .card')).toHaveCount(planted.whatif['cut lighthouse-door']);
   await shot(page, '04-whatif-cut');
   await page.getByRole('tab', { name: 'Loose ends' }).click();
   await expect(page.locator('#findings .card')).toHaveCount(planted.findings.length);
+});
+
+test('what if: removing a fact keeps every scene', async ({ page }) => {
+  await open(page, '/?tab=whatif');
+  await page.locator('#cutfact').selectOption('has_oil');
+  await page.getByRole('button', { name: 'Check without this fact' }).click();
+  await expect(page.locator('#whatifout h4')).toHaveText(`If no scene set $has_oil: ${planted.whatif['without has_oil']} new loose ends`);
+  await page.locator('#cutfact').selectOption('boat_count');
+  await page.getByRole('button', { name: 'Check without this fact' }).click();
+  await expect(page.locator('#whatifout h4')).toHaveText('If no scene set $boat_count: 1 new loose end');
+  expect(await cards(page, '#whatifout')).toEqual([['fact_never_set', null, 'boat_count']]);
+  await expect(page.locator('.scene-node.cut')).toHaveCount(0);
+  await expect(page.locator('.scene-node')).toHaveCount(planted.scenes);
+});
+
+test('open your story: a local Twee file gets the same map, checks, reader and what if', async ({ page }) => {
+  await open(page);
+  await page.locator('#openfile').setInputFiles(fixture('conditions.twee'));
+  await expect(page.locator('#importnote')).toContainText('Read "Conditions" from conditions.twee: 1 scene, 7 choices, 6 facts');
+  await expect(page.locator('#importnote')).toContainText('4 macros or branches were not read');
+  await expect(page.locator('#importnote .unread li')).toHaveCount(4);
+  await expect(page.locator('#importnote')).toContainText('<<if>> condition not read (its links read as always open) ×1');
+  await expect(page.locator('#counter')).toContainText('in 8 scenes');
+
+  await page.locator('#openfile').setInputFiles(fixture('two-exits.twee'));
+  await expect(page.locator('#importnote')).toContainText('Every macro and branch in it was read.');
+  await expect(page.locator('#counter')).toContainText('1 loose end in 5 scenes');
+  await expect(page.locator('.scene-node')).toHaveCount(5);
+  expect(await cards(page)).toEqual([['gate_lock', 'Room', 'bread, iron']]);
+  await shot(page, '11-open-your-story');
+  await page.locator('#findings .card[data-kind="gate_lock"]').getByRole('button', { name: 'Read it' }).click();
+  await expect(page.locator('#trail')).toHaveText('Your route: Start › Room');
+  await expect(page.locator('#choices button:enabled')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'What if' }).click();
+  await page.locator('#cutscene').selectOption('Smith');
+  await page.getByRole('button', { name: 'Check without this scene' }).click();
+  // with the smith gone, nobody sets $iron any more
+  await expect(page.locator('#whatifout h4')).toHaveText('If "Smith" is cut: 1 new loose end');
+  expect(await cards(page, '#whatifout')).toEqual([['fact_never_set', null, 'iron']]);
+
+  await page.getByRole('button', { name: 'Back to the demo' }).click();
+  await expect(page.locator('#counter')).toContainText(`${planted.findings.length} loose ends in ${planted.scenes} scenes`);
 });
 
 test('freeze test: a runaway query is stopped and the page still answers', async ({ page }) => {
@@ -72,8 +150,10 @@ test('freeze test: a runaway query is stopped and the page still answers', async
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.locator('#askstatus')).toContainText('no answer in 2 seconds', { timeout: 15000 });
   expect(Date.now() - t0).toBeLessThan(8000);
-  await page.getByRole('button', { name: 'Which scenes can no reader reach?' }).click();
+  await page.getByRole('button', { name: 'Which scenes does no link reach?' }).click();
   await expect(page.locator('#askout td')).toHaveText(['old-letter', 'smugglers-cove'], { timeout: 15000 });
+  await page.getByRole('button', { name: 'Where can every way out be shut?' }).click();
+  await expect(page.locator('#askout td').first()).toHaveText('boathouse', { timeout: 15000 });
   await page.locator('#search').fill('lamp oil');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(page.locator('#askout td').first()).toHaveText('lamp-room');

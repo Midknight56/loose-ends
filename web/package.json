@@ -1,19 +1,20 @@
 {
   "name": "web",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "version": "0.1.0",
+  "description": "The Loose Ends try-it page and its browser tests",
+  "main": "public/app.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "playwright test tests/page.spec.mjs"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
-  "type": "commonjs",
+  "license": "MIT",
+  "type": "module",
   "dependencies": {
     "@relate/relate-wasm": "1.5.0"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1"
-  }
+  },
+  "private": true
 }
