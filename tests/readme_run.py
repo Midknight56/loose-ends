@@ -35,7 +35,8 @@ def find_bash():
 
 
 def copy_repo(dst):
-    files = subprocess.run(['git', 'ls-files', '--cached', '--others', '--exclude-standard'], cwd=ROOT,
+    # Tracked files only (stage new files first): a store that needs an untracked file must fail here.
+    files = subprocess.run(['git', 'ls-files', '--cached'], cwd=ROOT,
                            capture_output=True, text=True, check=True).stdout.splitlines()
     for f in files:
         src = os.path.join(ROOT, f)

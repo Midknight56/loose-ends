@@ -9,3 +9,7 @@ web/dist/
 spike/out/
 test-results/
 playwright-report/
+# a notes store opens from a clone only with its lock files and WAL logs
+!store/*/.relate/wal/*.log
+!store/*/.relate.lock
+!store/*/.relate.writer
