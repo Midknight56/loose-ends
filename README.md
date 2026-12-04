@@ -152,8 +152,8 @@ python -m loose_ends check store/harbour-fixed; echo "exit code $?"
 python -m loose_ends route
 python -m loose_ends route gallery
 python -m loose_ends whatif without-fact boat_count; echo "exit code $?"
-python -m loose_ends import tests/fixtures/two-exits.twee --to store/my-story
-python -m loose_ends check store/my-story; echo "exit code $?"
+python -m loose_ends import tests/fixtures/two-exits.twee --to store/two-exits
+python -m loose_ends check store/two-exits; echo "exit code $?"
 
 relate --version
 relate query -d store/harbour.rl --read-only --mode table < queries/20-unreachable.cypher
@@ -230,8 +230,8 @@ $py = ".\.venv\Scripts\python.exe"
 & $py -m loose_ends route
 & $py -m loose_ends route gallery
 & $py -m loose_ends whatif without-fact boat_count; "exit code $LASTEXITCODE"
-& $py -m loose_ends import tests/fixtures/two-exits.twee --to store/my-story
-& $py -m loose_ends check store/my-story; "exit code $LASTEXITCODE"
+& $py -m loose_ends import tests/fixtures/two-exits.twee --to store/two-exits
+& $py -m loose_ends check store/two-exits; "exit code $LASTEXITCODE"
 
 relate --version
 Get-Content queries/20-unreachable.cypher | relate query -d store/harbour.rl --read-only --mode table
