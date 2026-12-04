@@ -1,0 +1,747 @@
+{
+  "codec": "markdown",
+  "checkpoint_lsn": 8,
+  "commit_ts": 9,
+  "value_encoding": 2,
+  "next_node_id": 82,
+  "next_rel_id": 131,
+  "indexes": [
+    {
+      "name": "fact_name",
+      "labels": [
+        "Fact"
+      ],
+      "properties": [
+        "name#RANGE#fact_name"
+      ],
+      "type": "RANGE",
+      "index_config": {},
+      "entity_type": "NODE"
+    },
+    {
+      "name": "scene_name",
+      "labels": [
+        "Scene"
+      ],
+      "properties": [
+        "name#RANGE#scene_name"
+      ],
+      "type": "RANGE",
+      "index_config": {},
+      "entity_type": "NODE"
+    }
+  ],
+  "constraints": [
+    {
+      "name": "fact_name",
+      "label": "Fact",
+      "properties": [
+        "name"
+      ],
+      "type": "unique",
+      "property_type": null,
+      "entity_type": "NODE",
+      "enforced_label": null
+    },
+    {
+      "name": "scene_name",
+      "label": "Scene",
+      "properties": [
+        "name"
+      ],
+      "type": "unique",
+      "property_type": null,
+      "entity_type": "NODE",
+      "enforced_label": null
+    }
+  ],
+  "theater": {
+    "databases": {
+      "neo4j": [
+        25,
+        false
+      ],
+      "system": [
+        25,
+        false
+      ],
+      "system_ontologies": [
+        25,
+        false
+      ]
+    },
+    "index_details": {
+      "fact_name": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Fact"
+        ],
+        "properties": [
+          "name"
+        ],
+        "with_properties": []
+      },
+      "scene_name": {
+        "kind": "Range",
+        "relationship": false,
+        "labels": [
+          "Scene"
+        ],
+        "properties": [
+          "name"
+        ],
+        "with_properties": []
+      }
+    },
+    "index_options": {
+      "fact_name": {},
+      "scene_name": {}
+    },
+    "graph_types": {},
+    "current_graph_type": {
+      "node_types": [],
+      "edge_types": [],
+      "constraints": [],
+      "drop_constraint_names": []
+    },
+    "derived_constraints": {}
+  },
+  "read_only": false,
+  "learned": {
+    "keys": {
+      "Fact": "name",
+      "Scene": "name"
+    },
+    "rel_types": [
+      "ASSUMES",
+      "LEADS_TO",
+      "SETS"
+    ],
+    "raw_files": [],
+    "folded_keys": []
+  },
+  "embeddings": {},
+  "files": {
+    "Fact/boat_count.md": {
+      "len": 36,
+      "crc": 2905009424,
+      "mtime": 1796358911335552400
+    },
+    "Fact/boat_name.md": {
+      "len": 35,
+      "crc": 1244761355,
+      "mtime": 1796358911336558200
+    },
+    "Fact/has_oar.md": {
+      "len": 33,
+      "crc": 3272328108,
+      "mtime": 1796358911337065500
+    },
+    "Fact/has_oil.md": {
+      "len": 33,
+      "crc": 3375951392,
+      "mtime": 1796358911338578000
+    },
+    "Fact/has_permit.md": {
+      "len": 36,
+      "crc": 2470843265,
+      "mtime": 1796358911339078400
+    },
+    "Fact/heard_story.md": {
+      "len": 37,
+      "crc": 4200471987,
+      "mtime": 1796358911340592500
+    },
+    "Fact/keeper_name.md": {
+      "len": 37,
+      "crc": 3763079914,
+      "mtime": 1796358911342101400
+    },
+    "Fact/town_awake.md": {
+      "len": 36,
+      "crc": 1222454059,
+      "mtime": 1796358911343099400
+    },
+    "Scene/bakers-cart.md": {
+      "len": 244,
+      "crc": 3170418581,
+      "mtime": 1796358911344100900
+    },
+    "Scene/bakery.md": {
+      "len": 411,
+      "crc": 3515991879,
+      "mtime": 1796358911344601700
+    },
+    "Scene/beacon-hill.md": {
+      "len": 390,
+      "crc": 1931670219,
+      "mtime": 1796358911345599900
+    },
+    "Scene/beacon-wait.md": {
+      "len": 429,
+      "crc": 1860907575,
+      "mtime": 1796358911346099300
+    },
+    "Scene/bell-tower.md": {
+      "len": 450,
+      "crc": 1022619161,
+      "mtime": 1796358911347611200
+    },
+    "Scene/boathouse.md": {
+      "len": 429,
+      "crc": 3581096386,
+      "mtime": 1796358911348618600
+    },
+    "Scene/build-fire.md": {
+      "len": 290,
+      "crc": 2324562430,
+      "mtime": 1796358911348618600
+    },
+    "Scene/church.md": {
+      "len": 367,
+      "crc": 2981304670,
+      "mtime": 1796358911350150200
+    },
+    "Scene/clerk.md": {
+      "len": 325,
+      "crc": 339696378,
+      "mtime": 1796358911351149400
+    },
+    "Scene/cliff-bench.md": {
+      "len": 279,
+      "crc": 1396491150,
+      "mtime": 1796358911351649200
+    },
+    "Scene/cliff-foot.md": {
+      "len": 540,
+      "crc": 1495153718,
+      "mtime": 1796358911352151800
+    },
+    "Scene/cliff-path.md": {
+      "len": 563,
+      "crc": 1353288514,
+      "mtime": 1796358911353157900
+    },
+    "Scene/cliff-top.md": {
+      "len": 561,
+      "crc": 816943739,
+      "mtime": 1796358911354164500
+    },
+    "Scene/cottage-road.md": {
+      "len": 445,
+      "crc": 1879940036,
+      "mtime": 1796358911354164500
+    },
+    "Scene/cottage.md": {
+      "len": 510,
+      "crc": 2335751386,
+      "mtime": 1796358911355676000
+    },
+    "Scene/crypt.md": {
+      "len": 307,
+      "crc": 3417304735,
+      "mtime": 1796358911356175000
+    },
+    "Scene/dock.md": {
+      "len": 915,
+      "crc": 1847174137,
+      "mtime": 1796358911357180200
+    },
+    "Scene/ending-beacon.md": {
+      "len": 250,
+      "crc": 4240369878,
+      "mtime": 1796358911358185900
+    },
+    "Scene/ending-relit.md": {
+      "len": 262,
+      "crc": 517870029,
+      "mtime": 1796358911358687500
+    },
+    "Scene/ending-shelter.md": {
+      "len": 278,
+      "crc": 2615422869,
+      "mtime": 1796358911359698100
+    },
+    "Scene/ferry-deck.md": {
+      "len": 274,
+      "crc": 1366523160,
+      "mtime": 1796358911360707100
+    },
+    "Scene/ferry-office.md": {
+      "len": 425,
+      "crc": 2831134228,
+      "mtime": 1796358911361714200
+    },
+    "Scene/ferry.md": {
+      "len": 274,
+      "crc": 2428333665,
+      "mtime": 1796358911362213400
+    },
+    "Scene/fill-lamp.md": {
+      "len": 235,
+      "crc": 2646546232,
+      "mtime": 1796358911362714200
+    },
+    "Scene/fishmonger.md": {
+      "len": 275,
+      "crc": 1591391199,
+      "mtime": 1796358911364231300
+    },
+    "Scene/fog-1.md": {
+      "len": 238,
+      "crc": 1809333800,
+      "mtime": 1796358911364231300
+    },
+    "Scene/fog-2.md": {
+      "len": 287,
+      "crc": 3436896821,
+      "mtime": 1796358911365751400
+    },
+    "Scene/fog-3.md": {
+      "len": 332,
+      "crc": 1862562648,
+      "mtime": 1796358911366745900
+    },
+    "Scene/gallery.md": {
+      "len": 367,
+      "crc": 450869449,
+      "mtime": 1796358911367247800
+    },
+    "Scene/garden-shed.md": {
+      "len": 206,
+      "crc": 1586572573,
+      "mtime": 1796358911368247900
+    },
+    "Scene/garden.md": {
+      "len": 573,
+      "crc": 3262062344,
+      "mtime": 1796358911368247900
+    },
+    "Scene/gather-wood.md": {
+      "len": 282,
+      "crc": 3123485594,
+      "mtime": 1796358911369764200
+    },
+    "Scene/goat-track.md": {
+      "len": 363,
+      "crc": 724868677,
+      "mtime": 1796358911370265400
+    },
+    "Scene/gull-rock.md": {
+      "len": 293,
+      "crc": 1172487741,
+      "mtime": 1796358911371265900
+    },
+    "Scene/harbour-master.md": {
+      "len": 541,
+      "crc": 4029766883,
+      "mtime": 1796358911372280900
+    },
+    "Scene/harbour-wall.md": {
+      "len": 427,
+      "crc": 390050887,
+      "mtime": 1796358911372782300
+    },
+    "Scene/jetty-ladder.md": {
+      "len": 292,
+      "crc": 3873033987,
+      "mtime": 1796358911374299300
+    },
+    "Scene/jetty-store.md": {
+      "len": 307,
+      "crc": 2144796851,
+      "mtime": 1796358911375305900
+    },
+    "Scene/jetty.md": {
+      "len": 420,
+      "crc": 3795142091,
+      "mtime": 1796358911376315100
+    },
+    "Scene/keeper-note.md": {
+      "len": 277,
+      "crc": 1961495317,
+      "mtime": 1796358911377312900
+    },
+    "Scene/kitchen.md": {
+      "len": 443,
+      "crc": 3843793073,
+      "mtime": 1796358911378319700
+    },
+    "Scene/lamp-room.md": {
+      "len": 452,
+      "crc": 317412537,
+      "mtime": 1796358911378827200
+    },
+    "Scene/landing.md": {
+      "len": 375,
+      "crc": 15592086,
+      "mtime": 1796358911380342500
+    },
+    "Scene/lens-cupboard.md": {
+      "len": 258,
+      "crc": 30136532,
+      "mtime": 1796358911381350400
+    },
+    "Scene/lens-repair.md": {
+      "len": 429,
+      "crc": 4041366691,
+      "mtime": 1796358911381858100
+    },
+    "Scene/lens.md": {
+      "len": 379,
+      "crc": 1756794310,
+      "mtime": 1796358911382863300
+    },
+    "Scene/light-wick.md": {
+      "len": 329,
+      "crc": 2057821622,
+      "mtime": 1796358911383370600
+    },
+    "Scene/lighthouse-door.md": {
+      "len": 258,
+      "crc": 1885940296,
+      "mtime": 1796358911384374300
+    },
+    "Scene/lighthouse-hall.md": {
+      "len": 492,
+      "crc": 2431194145,
+      "mtime": 1796358911384870300
+    },
+    "Scene/logbook.md": {
+      "len": 271,
+      "crc": 1614895989,
+      "mtime": 1796358911385895700
+    },
+    "Scene/market-rope.md": {
+      "len": 325,
+      "crc": 3285673523,
+      "mtime": 1796358911386369900
+    },
+    "Scene/market.md": {
+      "len": 603,
+      "crc": 1967215067,
+      "mtime": 1796358911387883300
+    },
+    "Scene/net-shed.md": {
+      "len": 437,
+      "crc": 1543135698,
+      "mtime": 1796358911388384200
+    },
+    "Scene/office-map.md": {
+      "len": 530,
+      "crc": 2952269027,
+      "mtime": 1796358911389388300
+    },
+    "Scene/oil-store.md": {
+      "len": 296,
+      "crc": 1595712896,
+      "mtime": 1796358911389894900
+    },
+    "Scene/old-letter.md": {
+      "len": 327,
+      "crc": 2569506854,
+      "mtime": 1796358911390900500
+    },
+    "Scene/old-pier.md": {
+      "len": 388,
+      "crc": 4224790592,
+      "mtime": 1796358911391899100
+    },
+    "Scene/ring-bell.md": {
+      "len": 404,
+      "crc": 3398042179,
+      "mtime": 1796358911392399900
+    },
+    "Scene/rocks.md": {
+      "len": 290,
+      "crc": 223980051,
+      "mtime": 1796358911393405800
+    },
+    "Scene/row-out.md": {
+      "len": 295,
+      "crc": 3605640673,
+      "mtime": 1796358911393912500
+    },
+    "Scene/school.md": {
+      "len": 299,
+      "crc": 3086686886,
+      "mtime": 1796358911395425900
+    },
+    "Scene/sea-cave.md": {
+      "len": 439,
+      "crc": 3060509950,
+      "mtime": 1796358911395926800
+    },
+    "Scene/sheep-pen.md": {
+      "len": 281,
+      "crc": 2923166854,
+      "mtime": 1796358911396933900
+    },
+    "Scene/slipway.md": {
+      "len": 401,
+      "crc": 754914778,
+      "mtime": 1796358911397444700
+    },
+    "Scene/smugglers-cove.md": {
+      "len": 297,
+      "crc": 3839040446,
+      "mtime": 1796358911398965500
+    },
+    "Scene/spyglass.md": {
+      "len": 380,
+      "crc": 3304693201,
+      "mtime": 1796358911399996600
+    },
+    "Scene/square.md": {
+      "len": 771,
+      "crc": 625151571,
+      "mtime": 1796358911400563200
+    },
+    "Scene/stairs.md": {
+      "len": 253,
+      "crc": 180449931,
+      "mtime": 1796358911401031400
+    },
+    "Scene/storm-cellar.md": {
+      "len": 295,
+      "crc": 2920450481,
+      "mtime": 1796358911402039600
+    },
+    "Scene/tavern-story.md": {
+      "len": 401,
+      "crc": 1795967421,
+      "mtime": 1796358911402550100
+    },
+    "Scene/tavern.md": {
+      "len": 421,
+      "crc": 850989887,
+      "mtime": 1796358911403561000
+    },
+    "Scene/town-hall.md": {
+      "len": 514,
+      "crc": 3907462013,
+      "mtime": 1796358911404071700
+    },
+    "Scene/window-view.md": {
+      "len": 255,
+      "crc": 3192938829,
+      "mtime": 1796358911405073500
+    }
+  },
+  "node_ids": {
+    "Fact/boat_count": 74,
+    "Fact/boat_name": 75,
+    "Fact/has_oar": 76,
+    "Fact/has_oil": 77,
+    "Fact/has_permit": 78,
+    "Fact/heard_story": 79,
+    "Fact/keeper_name": 80,
+    "Fact/town_awake": 81,
+    "Scene/bakers-cart": 9,
+    "Scene/bakery": 8,
+    "Scene/beacon-hill": 64,
+    "Scene/beacon-wait": 67,
+    "Scene/bell-tower": 23,
+    "Scene/boathouse": 35,
+    "Scene/build-fire": 66,
+    "Scene/church": 21,
+    "Scene/clerk": 16,
+    "Scene/cliff-bench": 49,
+    "Scene/cliff-foot": 31,
+    "Scene/cliff-path": 42,
+    "Scene/cliff-top": 48,
+    "Scene/cottage": 26,
+    "Scene/cottage-road": 25,
+    "Scene/crypt": 22,
+    "Scene/dock": 1,
+    "Scene/ending-beacon": 69,
+    "Scene/ending-relit": 68,
+    "Scene/ending-shelter": 70,
+    "Scene/ferry": 18,
+    "Scene/ferry-deck": 19,
+    "Scene/ferry-office": 17,
+    "Scene/fill-lamp": 62,
+    "Scene/fishmonger": 71,
+    "Scene/fog-1": 43,
+    "Scene/fog-2": 44,
+    "Scene/fog-3": 45,
+    "Scene/gallery": 57,
+    "Scene/garden": 29,
+    "Scene/garden-shed": 30,
+    "Scene/gather-wood": 65,
+    "Scene/goat-track": 46,
+    "Scene/gull-rock": 3,
+    "Scene/harbour-master": 4,
+    "Scene/harbour-wall": 2,
+    "Scene/jetty": 39,
+    "Scene/jetty-ladder": 40,
+    "Scene/jetty-store": 41,
+    "Scene/keeper-note": 28,
+    "Scene/kitchen": 27,
+    "Scene/lamp-room": 58,
+    "Scene/landing": 55,
+    "Scene/lens": 59,
+    "Scene/lens-cupboard": 60,
+    "Scene/lens-repair": 61,
+    "Scene/light-wick": 63,
+    "Scene/lighthouse-door": 50,
+    "Scene/lighthouse-hall": 51,
+    "Scene/logbook": 52,
+    "Scene/market": 6,
+    "Scene/market-rope": 7,
+    "Scene/net-shed": 33,
+    "Scene/office-map": 5,
+    "Scene/oil-store": 53,
+    "Scene/old-letter": 72,
+    "Scene/old-pier": 32,
+    "Scene/ring-bell": 24,
+    "Scene/rocks": 38,
+    "Scene/row-out": 36,
+    "Scene/school": 13,
+    "Scene/sea-cave": 37,
+    "Scene/sheep-pen": 47,
+    "Scene/slipway": 34,
+    "Scene/smugglers-cove": 73,
+    "Scene/spyglass": 14,
+    "Scene/square": 10,
+    "Scene/stairs": 54,
+    "Scene/storm-cellar": 20,
+    "Scene/tavern": 11,
+    "Scene/tavern-story": 12,
+    "Scene/town-hall": 15,
+    "Scene/window-view": 56
+  },
+  "rel_ids": {
+    "Scene/bakers-cart\u0001LEADS_TO\u0001Scene/square\u0001{}": 129,
+    "Scene/bakery\u0001LEADS_TO\u0001Scene/bakers-cart\u0001{\"choice\":\"Help with the cart\"}": 28,
+    "Scene/bakery\u0001LEADS_TO\u0001Scene/square\u0001{\"choice\":\"Go out to the square\"}": 29,
+    "Scene/beacon-hill\u0001LEADS_TO\u0001Scene/beacon-wait\u0001{\"choice\":\"Wait and watch\"}": 120,
+    "Scene/beacon-hill\u0001LEADS_TO\u0001Scene/gather-wood\u0001{\"choice\":\"Gather wood for a fire\"}": 119,
+    "Scene/beacon-wait\u0001LEADS_TO\u0001Scene/ending-shelter\u0001{\"choice\":\"Go down and shelter\"}": 123,
+    "Scene/beacon-wait\u0001LEADS_TO\u0001Scene/gather-wood\u0001{\"choice\":\"Gather wood after all\"}": 124,
+    "Scene/bell-tower\u0001LEADS_TO\u0001Scene/ring-bell\u0001{\"choice\":\"Ring the bell\"}": 52,
+    "Scene/bell-tower\u0001LEADS_TO\u0001Scene/square\u0001{\"choice\":\"Go back down to the square\"}": 53,
+    "Scene/boathouse\u0001LEADS_TO\u0001Scene/row-out\u0001{\"choice\":\"Row out into the bay\",\"needs\":[\"has_oar\"]}": 74,
+    "Scene/boathouse\u0001LEADS_TO\u0001Scene/slipway\u0001{\"choice\":\"Go back to the slipway\"}": 75,
+    "Scene/build-fire\u0001LEADS_TO\u0001Scene/ending-beacon\u0001{\"choice\":\"Watch the boats\"}": 122,
+    "Scene/church\u0001LEADS_TO\u0001Scene/bell-tower\u0001{\"choice\":\"Climb to the bell\"}": 49,
+    "Scene/church\u0001LEADS_TO\u0001Scene/crypt\u0001{\"choice\":\"Go down to the crypt\"}": 50,
+    "Scene/clerk\u0001LEADS_TO\u0001Scene/ferry-office\u0001{\"choice\":\"Go to the ferry office\"}": 43,
+    "Scene/clerk\u0001SETS\u0001Fact/has_permit\u0001{}": 4,
+    "Scene/cliff-bench\u0001LEADS_TO\u0001Scene/cliff-top\u0001{\"choice\":\"Back to the cliff top\"}": 98,
+    "Scene/cliff-foot\u0001LEADS_TO\u0001Scene/cliff-path\u0001{\"choice\":\"Climb the cliff path\"}": 66,
+    "Scene/cliff-foot\u0001LEADS_TO\u0001Scene/net-shed\u0001{\"choice\":\"Go to the net shed\"}": 67,
+    "Scene/cliff-foot\u0001LEADS_TO\u0001Scene/old-pier\u0001{\"choice\":\"Walk out on the old pier\"}": 68,
+    "Scene/cliff-path\u0001LEADS_TO\u0001Scene/cliff-top\u0001{\"choice\":\"Keep climbing\"}": 84,
+    "Scene/cliff-path\u0001LEADS_TO\u0001Scene/fog-1\u0001{\"choice\":\"Follow the edge into the fog\"}": 85,
+    "Scene/cliff-path\u0001LEADS_TO\u0001Scene/goat-track\u0001{\"choice\":\"Take the goat track\"}": 86,
+    "Scene/cliff-top\u0001LEADS_TO\u0001Scene/beacon-hill\u0001{\"choice\":\"Head for the beacon hill\"}": 96,
+    "Scene/cliff-top\u0001LEADS_TO\u0001Scene/cliff-bench\u0001{\"choice\":\"Sit on the bench a moment\"}": 97,
+    "Scene/cliff-top\u0001LEADS_TO\u0001Scene/lighthouse-door\u0001{\"choice\":\"Go down to the lighthouse\"}": 95,
+    "Scene/cottage\u0001LEADS_TO\u0001Scene/garden\u0001{\"choice\":\"Go out to the garden\"}": 58,
+    "Scene/cottage\u0001LEADS_TO\u0001Scene/kitchen\u0001{\"choice\":\"Go into the kitchen\"}": 57,
+    "Scene/cottage\u0001SETS\u0001Fact/keeper_name\u0001{}": 6,
+    "Scene/cottage-road\u0001LEADS_TO\u0001Scene/cliff-foot\u0001{\"choice\":\"Take the path down to the cliffs\"}": 56,
+    "Scene/cottage-road\u0001LEADS_TO\u0001Scene/cottage\u0001{\"choice\":\"Knock at the cottage\"}": 55,
+    "Scene/crypt\u0001LEADS_TO\u0001Scene/bell-tower\u0001{\"choice\":\"Go up to the bell\"}": 51,
+    "Scene/dock\u0001ASSUMES\u0001Fact/boat_count\u0001{}": 9,
+    "Scene/dock\u0001LEADS_TO\u0001Scene/cliff-foot\u0001{\"choice\":\"Take the cliff path\"}": 14,
+    "Scene/dock\u0001LEADS_TO\u0001Scene/harbour-master\u0001{\"choice\":\"Run to the harbour master\"}": 12,
+    "Scene/dock\u0001LEADS_TO\u0001Scene/harbour-wall\u0001{\"choice\":\"Climb the harbour wall\"}": 16,
+    "Scene/dock\u0001LEADS_TO\u0001Scene/market\u0001{\"choice\":\"Cut through the market\"}": 13,
+    "Scene/dock\u0001LEADS_TO\u0001Scene/slipway\u0001{\"choice\":\"Check the slipway\"}": 15,
+    "Scene/dock\u0001SETS\u0001Fact/boat_count\u0001{}": 1,
+    "Scene/ferry\u0001LEADS_TO\u0001Scene/ferry-deck\u0001{\"choice\":\"Stand on the deck\"}": 46,
+    "Scene/ferry-deck\u0001LEADS_TO\u0001Scene/jetty\u0001{\"choice\":\"Jump onto the jetty\"}": 47,
+    "Scene/ferry-office\u0001LEADS_TO\u0001Scene/ferry\u0001{\"choice\":\"Board the ferry\",\"needs\":[\"has_permit\"]}": 44,
+    "Scene/ferry-office\u0001LEADS_TO\u0001Scene/square\u0001{\"choice\":\"Go back to the square\"}": 45,
+    "Scene/fill-lamp\u0001LEADS_TO\u0001Scene/light-wick\u0001{\"choice\":\"Light the wick\"}": 117,
+    "Scene/fishmonger\u0001LEADS_TO\u0001Scene/square\u0001{\"choice\":\"Go to the square\"}": 125,
+    "Scene/fog-1\u0001LEADS_TO\u0001Scene/fog-2\u0001{\"choice\":\"Keep going\"}": 87,
+    "Scene/fog-2\u0001LEADS_TO\u0001Scene/fog-1\u0001{\"choice\":\"Go right\"}": 89,
+    "Scene/fog-2\u0001LEADS_TO\u0001Scene/fog-3\u0001{\"choice\":\"Go left\"}": 88,
+    "Scene/fog-3\u0001LEADS_TO\u0001Scene/cliff-top\u0001{\"choice\":\"Follow the sound of the sea\"}": 91,
+    "Scene/fog-3\u0001LEADS_TO\u0001Scene/fog-1\u0001{\"choice\":\"Keep going\"}": 90,
+    "Scene/gallery\u0001LEADS_TO\u0001Scene/lamp-room\u0001{\"choice\":\"Go into the lamp room\"}": 109,
+    "Scene/garden\u0001LEADS_TO\u0001Scene/cliff-foot\u0001{\"choice\":\"Go down to the cliffs\"}": 65,
+    "Scene/garden\u0001LEADS_TO\u0001Scene/garden-shed\u0001{\"choice\":\"Look in the shed\"}": 63,
+    "Scene/garden\u0001LEADS_TO\u0001Scene/lighthouse-door\u0001{\"choice\":\"Go through the gate to the lighthouse\"}": 64,
+    "Scene/garden-shed\u0001LEADS_TO\u0001Scene/garden\u0001{}": 130,
+    "Scene/gather-wood\u0001LEADS_TO\u0001Scene/build-fire\u0001{\"choice\":\"Build the fire\"}": 121,
+    "Scene/goat-track\u0001LEADS_TO\u0001Scene/cliff-top\u0001{\"choice\":\"Climb on to the cliff top\"}": 93,
+    "Scene/goat-track\u0001LEADS_TO\u0001Scene/sheep-pen\u0001{\"choice\":\"Look at the pen\"}": 92,
+    "Scene/gull-rock\u0001LEADS_TO\u0001Scene/market\u0001{}": 128,
+    "Scene/harbour-master\u0001LEADS_TO\u0001Scene/market\u0001{\"choice\":\"Head for the market\"}": 20,
+    "Scene/harbour-master\u0001LEADS_TO\u0001Scene/office-map\u0001{\"choice\":\"Look at the chart on the wall\"}": 19,
+    "Scene/harbour-master\u0001SETS\u0001Fact/boat_name\u0001{}": 2,
+    "Scene/harbour-wall\u0001LEADS_TO\u0001Scene/dock\u0001{\"choice\":\"Climb back down\"}": 18,
+    "Scene/harbour-wall\u0001LEADS_TO\u0001Scene/gull-rock\u0001{\"choice\":\"Look toward Gull Rock\"}": 17,
+    "Scene/jetty\u0001LEADS_TO\u0001Scene/jetty-ladder\u0001{\"choice\":\"Climb the ladder\"}": 80,
+    "Scene/jetty\u0001LEADS_TO\u0001Scene/jetty-store\u0001{\"choice\":\"Look in the storehouse\"}": 81,
+    "Scene/jetty-ladder\u0001LEADS_TO\u0001Scene/lighthouse-door\u0001{\"choice\":\"Go to the door\"}": 82,
+    "Scene/jetty-store\u0001LEADS_TO\u0001Scene/lighthouse-door\u0001{\"choice\":\"Take the path up\"}": 83,
+    "Scene/keeper-note\u0001LEADS_TO\u0001Scene/garden\u0001{\"choice\":\"Go out to the garden\"}": 62,
+    "Scene/kitchen\u0001LEADS_TO\u0001Scene/garden\u0001{\"choice\":\"Go out to the garden\"}": 61,
+    "Scene/kitchen\u0001LEADS_TO\u0001Scene/keeper-note\u0001{\"choice\":\"Read the note\"}": 59,
+    "Scene/kitchen\u0001LEADS_TO\u0001Scene/old-letter\u0001{\"choice\":\"Open the drawer\"}": 60,
+    "Scene/lamp-room\u0001LEADS_TO\u0001Scene/fill-lamp\u0001{\"choice\":\"Fill the lamp with oil\",\"needs\":[\"has_oil\"]}": 110,
+    "Scene/lamp-room\u0001LEADS_TO\u0001Scene/lens\u0001{\"choice\":\"Look closely at the lens\"}": 111,
+    "Scene/landing\u0001LEADS_TO\u0001Scene/gallery\u0001{\"choice\":\"Climb to the gallery\"}": 107,
+    "Scene/landing\u0001LEADS_TO\u0001Scene/window-view\u0001{\"choice\":\"Look out of the window\"}": 106,
+    "Scene/lens\u0001LEADS_TO\u0001Scene/lens-cupboard\u0001{\"choice\":\"Open the cupboard\"}": 112,
+    "Scene/lens\u0001LEADS_TO\u0001Scene/lens-repair\u0001{\"choice\":\"Try to fix the lens\"}": 113,
+    "Scene/lens-cupboard\u0001LEADS_TO\u0001Scene/lens-repair\u0001{\"choice\":\"Use them on the lens\"}": 114,
+    "Scene/lens-repair\u0001LEADS_TO\u0001Scene/fill-lamp\u0001{\"choice\":\"Fill the lamp\",\"needs\":[\"has_oil\"]}": 115,
+    "Scene/lens-repair\u0001LEADS_TO\u0001Scene/oil-store\u0001{\"choice\":\"Go down to the oil store\"}": 116,
+    "Scene/light-wick\u0001LEADS_TO\u0001Scene/ending-relit\u0001{\"choice\":\"Watch the beam sweep the bay\"}": 118,
+    "Scene/lighthouse-door\u0001LEADS_TO\u0001Scene/lighthouse-hall\u0001{\"choice\":\"Go inside\"}": 99,
+    "Scene/lighthouse-hall\u0001LEADS_TO\u0001Scene/logbook\u0001{\"choice\":\"Read the logbook on the desk\"}": 102,
+    "Scene/lighthouse-hall\u0001LEADS_TO\u0001Scene/oil-store\u0001{\"choice\":\"Open the oil store\"}": 101,
+    "Scene/lighthouse-hall\u0001LEADS_TO\u0001Scene/stairs\u0001{\"choice\":\"Climb the stairs\"}": 100,
+    "Scene/logbook\u0001LEADS_TO\u0001Scene/stairs\u0001{\"choice\":\"Climb the stairs\"}": 103,
+    "Scene/market\u0001LEADS_TO\u0001Scene/bakery\u0001{\"choice\":\"Duck into the bakery\"}": 24,
+    "Scene/market\u0001LEADS_TO\u0001Scene/fishmonger\u0001{\"choice\":\"Ask at the fish stall\"}": 23,
+    "Scene/market\u0001LEADS_TO\u0001Scene/market-rope\u0001{\"choice\":\"Help with a loose rope\"}": 25,
+    "Scene/market\u0001LEADS_TO\u0001Scene/square\u0001{\"choice\":\"Cross to the square\"}": 26,
+    "Scene/market-rope\u0001LEADS_TO\u0001Scene/square\u0001{\"choice\":\"Go to the square\"}": 27,
+    "Scene/net-shed\u0001LEADS_TO\u0001Scene/boathouse\u0001{\"choice\":\"Carry the oar to the boathouse\"}": 70,
+    "Scene/net-shed\u0001LEADS_TO\u0001Scene/cliff-foot\u0001{\"choice\":\"Go back to the shore\"}": 71,
+    "Scene/net-shed\u0001SETS\u0001Fact/has_oar\u0001{}": 7,
+    "Scene/office-map\u0001ASSUMES\u0001Fact/boat_name\u0001{}": 10,
+    "Scene/office-map\u0001LEADS_TO\u0001Scene/cottage-road\u0001{\"choice\":\"Take the road to the cottage\"}": 21,
+    "Scene/office-map\u0001LEADS_TO\u0001Scene/net-shed\u0001{\"choice\":\"Go down to the net shed\"}": 22,
+    "Scene/oil-store\u0001LEADS_TO\u0001Scene/stairs\u0001{\"choice\":\"Climb the stairs\"}": 104,
+    "Scene/oil-store\u0001SETS\u0001Fact/has_oil\u0001{}": 8,
+    "Scene/old-letter\u0001LEADS_TO\u0001Scene/cottage\u0001{\"choice\":\"Put the letter away\"}": 126,
+    "Scene/old-pier\u0001LEADS_TO\u0001Scene/cliff-foot\u0001{\"choice\":\"Drop into the shallows and wade ashore\"}": 69,
+    "Scene/ring-bell\u0001LEADS_TO\u0001Scene/beacon-hill\u0001{\"choice\":\"Run up the beacon hill\"}": 54,
+    "Scene/ring-bell\u0001SETS\u0001Fact/town_awake\u0001{}": 5,
+    "Scene/rocks\u0001LEADS_TO\u0001Scene/jetty\u0001{\"choice\":\"Tie up at the jetty\"}": 79,
+    "Scene/row-out\u0001LEADS_TO\u0001Scene/sea-cave\u0001{\"choice\":\"Steer for the point\"}": 76,
+    "Scene/school\u0001LEADS_TO\u0001Scene/spyglass\u0001{\"choice\":\"Pick up the spyglass\"}": 38,
+    "Scene/sea-cave\u0001LEADS_TO\u0001Scene/rocks\u0001{\"choice\":\"Follow the rocks\"}": 77,
+    "Scene/sea-cave\u0001LEADS_TO\u0001Scene/smugglers-cove\u0001{\"choice\":\"Row deeper into the cave\"}": 78,
+    "Scene/sheep-pen\u0001LEADS_TO\u0001Scene/cliff-top\u0001{\"choice\":\"Go on to the cliff top\"}": 94,
+    "Scene/slipway\u0001LEADS_TO\u0001Scene/boathouse\u0001{\"choice\":\"Go into the boathouse\"}": 72,
+    "Scene/slipway\u0001LEADS_TO\u0001Scene/dock\u0001{\"choice\":\"Go back to the dock\"}": 73,
+    "Scene/smugglers-cove\u0001LEADS_TO\u0001Scene/jetty\u0001{\"choice\":\"Climb the steps\"}": 127,
+    "Scene/spyglass\u0001ASSUMES\u0001Fact/boat_count\u0001{}": 11,
+    "Scene/spyglass\u0001LEADS_TO\u0001Scene/square\u0001{\"choice\":\"Climb down to the square\"}": 39,
+    "Scene/square\u0001LEADS_TO\u0001Scene/church\u0001{\"choice\":\"Climb the church tower\"}": 31,
+    "Scene/square\u0001LEADS_TO\u0001Scene/cottage-road\u0001{\"choice\":\"Take the road to the cottage\"}": 34,
+    "Scene/square\u0001LEADS_TO\u0001Scene/school\u0001{\"choice\":\"Climb to the school roof\"}": 33,
+    "Scene/square\u0001LEADS_TO\u0001Scene/tavern\u0001{\"choice\":\"Step into the tavern\"}": 32,
+    "Scene/square\u0001LEADS_TO\u0001Scene/town-hall\u0001{\"choice\":\"Go to the town hall\"}": 30,
+    "Scene/stairs\u0001LEADS_TO\u0001Scene/landing\u0001{\"choice\":\"Keep climbing\"}": 105,
+    "Scene/storm-cellar\u0001LEADS_TO\u0001Scene/ending-shelter\u0001{\"choice\":\"Stay and wait\"}": 48,
+    "Scene/tavern\u0001LEADS_TO\u0001Scene/square\u0001{\"choice\":\"Back to the square\"}": 36,
+    "Scene/tavern\u0001LEADS_TO\u0001Scene/tavern-story\u0001{\"choice\":\"Listen to the story\"}": 35,
+    "Scene/tavern-story\u0001LEADS_TO\u0001Scene/square\u0001{\"choice\":\"Thank him and go\"}": 37,
+    "Scene/tavern-story\u0001SETS\u0001Fact/heard_story\u0001{}": 3,
+    "Scene/town-hall\u0001LEADS_TO\u0001Scene/clerk\u0001{\"choice\":\"Talk to the clerk\"}": 40,
+    "Scene/town-hall\u0001LEADS_TO\u0001Scene/square\u0001{\"choice\":\"Back to the square\"}": 42,
+    "Scene/town-hall\u0001LEADS_TO\u0001Scene/storm-cellar\u0001{\"choice\":\"Go down to the storm cellar\"}": 41,
+    "Scene/window-view\u0001LEADS_TO\u0001Scene/gallery\u0001{\"choice\":\"Climb to the gallery\"}": 108
+  }
+}

@@ -1,0 +1,15 @@
+:: StoryTitle
+Links
+
+:: StoryData
+{"ifid": "00000000-0000-4000-8000-000000000001", "start": "Front Door"}
+
+:: Front Door [intro]
+[[Hall]] and [[Go in->Kitchen]] and [[Garden<-Step out]] and [[Climb|Roof]]
+<<if $key>>[[Unlock->Cellar]]<</if>> (if: $lamp)[ [[Shine->Attic]] ] <<link "x">><</link>> (link-goto: "a", "b")
+
+:: Hall
+You see $guest here.
+
+:: Code [script]
+window.x = 1;

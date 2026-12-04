@@ -1,0 +1,164 @@
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import time
+
+import pytest
+
+from conftest import ROOT, VENV_PY
+from loose_ends import checks, graph, twee
+
+PLANTED = json.load(open(os.path.join(ROOT, 'tests', 'planted.json'), encoding='utf-8'))
+NOTES = os.path.join(ROOT, 'store', 'harbour')
+FIXED = os.path.join(ROOT, 'store', 'harbour-fixed')
+RL = os.path.join(ROOT, 'store', 'harbour.rl')
+SEED = os.path.join(ROOT, 'web', 'public', 'seed.cypher')
+GUARD = os.path.join(ROOT, 'tools', 'guard.py')
+
+
+def findings(path):
+    conn = graph.load_memory(path)
+    try:
+        return checks.run(conn)
+    finally:
+        conn.close()
+
+
+def test_guard():
+    out = subprocess.run([VENV_PY, '-I', GUARD, '--selftest', VENV_PY], capture_output=True, text=True, timeout=120)
+    assert out.stdout.count('PASS') == 4, out.stdout + out.stderr
+
+
+def test_findings_exact():
+    got = [list(t) for t in checks.summary(findings(NOTES))]
+    assert got == PLANTED['findings']
+
+
+def test_clean_copy_is_clean():
+    assert findings(FIXED) == []
+    # the clean copy is the same story: it still has every scene
+    conn = graph.load_memory(FIXED)
+    assert conn.execute(graph.query_text('41-counts')).fetchall()[0]['scenes'] == PLANTED['scenes']
+    conn.close()
+
+
+def _counts(path):
+    conn = graph.load_memory(path)
+    try:
+        nodes = conn.execute('MATCH (n) RETURN labels(n)[0] AS l, count(*) AS n ORDER BY l').fetchall()
+        rels = conn.execute('MATCH ()-[r]->() RETURN type(r) AS t, count(*) AS n ORDER BY t').fetchall()
+        return nodes, rels
+    finally:
+        conn.close()
+
+
+def test_three_stores_agree():
+    base = (_counts(NOTES), checks.summary(findings(NOTES)))
+    assert base[1], 'the demo store must have findings'
+    for other in (RL, SEED):
+        assert (_counts(other), checks.summary(findings(other))) == base, other
+
+
+BANNED = [r'\bALL\s+SHORTEST\b', r'\bSHORTEST\s+\d', r'\(\s*\(\s*\)\s*-\[[^\]]*\]->\s*\([^)]*\bWHERE\b', r'\bnodes\(p\)\s*WHERE']
+VARLEN = re.compile(r'\[[^\]]*\*[^\]]*\]')
+
+
+def test_queries_are_safe():
+    files = sorted(f for f in os.listdir(graph.QUERIES) if f.endswith('.cypher'))
+    assert len(files) >= 10
+    for f in files:
+        text = graph.query_text(f)
+        assert text.count(';') == 0, f'{f}: one statement per file'
+        assert graph.question_of(f), f'{f}: first line must say the question'
+        for b in BANNED:
+            assert not re.search(b, text, re.I), f'{f}: banned shape {b}'
+        assert len(VARLEN.findall(text)) <= 1, f'{f}: two variable-length patterns'
+        if '*' in text and 'shortestPath' not in text:
+            assert 'DISTINCT' in text, f'{f}: a walk needs DISTINCT on its end node'
+    # every file runs under the guard, under 2 s and 300 MB
+    runner = os.path.join(ROOT, 'tools', 'time_queries.py')
+    out = subprocess.run([VENV_PY, '-I', GUARD, '--mem-mb', '300', '--secs', '30', '--', VENV_PY, runner, NOTES],
+                         capture_output=True, text=True, timeout=60)
+    assert out.returncode == 0, out.stdout + out.stderr
+    times = json.loads(out.stdout.splitlines()[0])
+    assert set(times) == set(files)
+    assert max(times.values()) < 2000, times
+
+
+def _store_hash(conn):
+    nodes, rels = graph.export(conn)
+    return hashlib.sha256(json.dumps([nodes, rels], sort_keys=True, default=str).encode()).hexdigest()
+
+
+def _files_hash(folder):
+    h = hashlib.sha256()
+    for d, dirs, fs in sorted(os.walk(folder)):
+        dirs.sort()
+        for f in sorted(fs):
+            p = os.path.join(d, f)
+            h.update(os.path.relpath(p, folder).encode())
+            h.update(open(p, 'rb').read())
+    return h.hexdigest()
+
+
+def test_whatif_leaves_no_trace():
+    files_before = _files_hash(NOTES)
+    conn = graph.load_memory(NOTES)
+    before = _store_hash(conn)
+    cut = checks.run(conn, pre=[('32-cut-scene', {'scene': 'lighthouse-door'})])
+    assert len(cut) > len(PLANTED['findings'])  # the what-if really changed something inside the transaction
+    checks.without_fact(conn, 'has_oil')
+    assert _store_hash(conn) == before
+    assert 'Reachable' not in json.dumps(graph.export(conn)[0])  # no mark survived the rollback
+    conn.close()
+    assert _files_hash(NOTES) == files_before
+
+
+def test_twee_links():
+    st = twee.parse(open(os.path.join(ROOT, 'tests', 'fixtures', 'links.twee'), encoding='utf-8').read())
+    assert st.start == 'Front Door'
+    assert [s.name for s in st.scenes] == ['Front Door', 'Hall']  # the script passage is skipped
+    front = st.scenes[0]
+    got = [(c.target, c.text, c.needs) for c in front.choices]
+    assert got == [('Hall', None, []), ('Kitchen', 'Go in', []), ('Garden', 'Step out', []), ('Roof', 'Climb', []),
+                   ('Cellar', 'Unlock', ['key']), ('Attic', 'Shine', ['lamp'])]
+    assert st.scenes[1].assumes == ['guest']
+
+
+def test_macros_counted():
+    st = twee.parse(open(os.path.join(ROOT, 'tests', 'fixtures', 'links.twee'), encoding='utf-8').read())
+    assert st.unread_macros == 3, st.unread_names  # <<link>>, <</link>>, (link-goto:)
+    assert st.unread_names == {'link': 1, '/link': 1, '(link-goto:)': 1}
+
+
+def test_hand_edit(tmp_path):
+    copy = tmp_path / 'harbour'
+    shutil.copytree(NOTES, copy)
+    before = checks.summary(findings(str(copy)))
+    note = copy / 'Scene' / 'kitchen.md'
+    text = note.read_text(encoding='utf-8')
+    text = text.replace('LEADS_TO:\n', 'LEADS_TO:\n  - "[[Scene/old-letter]]"\n', 1)
+    note.write_text(text, encoding='utf-8', newline='\n')
+    after = checks.summary(findings(str(copy)))
+    assert ('unreachable', 'old-letter', None) in before
+    assert ('unreachable', 'old-letter', None) not in after
+    assert len(after) == len(before) - 1
+
+
+def test_route_is_a_real_route():
+    conn = graph.load_memory(NOTES)
+    try:
+        links = {(r['a'], r['b']) for r in conn.execute('MATCH (a)-[:LEADS_TO]->(b) RETURN a.name AS a, b.name AS b').fetchall()}
+        start = conn.execute('MATCH (s:Scene {start: true}) RETURN s.name AS s').fetchall()[0]['s']
+        routes = [f['route'] for f in checks.run(conn) if f['route']]
+        routes += [r['route'] for r in conn.execute(graph.query_text('40-routes-to-endings')).fetchall()]
+    finally:
+        conn.close()
+    assert len(routes) >= 10
+    for r in routes:
+        assert r[0] == start
+        for a, b in zip(r, r[1:]):
+            assert (a, b) in links, (a, b)

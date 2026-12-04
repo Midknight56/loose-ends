@@ -1,0 +1,151 @@
+"""python -m loose_ends import|check|route|whatif|build|ask"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+from . import __version__, checks, graph, twee
+
+DEFAULT = os.path.join(graph.ROOT, 'store', 'harbour')
+
+
+def _table(rows: list[list[str]], head: list[str]) -> str:
+    w = [max(len(str(x)) for x in col) for col in zip(head, *rows)] if rows else [len(h) for h in head]
+    line = lambda r: '  '.join(str(x).ljust(n) for x, n in zip(r, w)).rstrip()
+    return '\n'.join([line(head), line(['-' * n for n in w])] + [line(r) for r in rows])
+
+
+def _route_text(r):
+    return ' > '.join(r) if r else ''
+
+
+def cmd_import(a):
+    st = twee.parse(open(a.story, encoding='utf-8').read())
+    rows = graph.create_notes_store(a.to, st)
+    print(f'{st.title}: {len(rows["scenes"])} scenes, {len(rows["links"]) + len(rows["bare"])} choices, '
+          f'{len(rows["facts"])} facts, start "{st.start}"')
+    if rows['missing']:
+        print(f'{len(rows["missing"])} choice target(s) were never written: {", ".join(rows["missing"])}')
+    names = ', '.join(f'{k} x{v}' for k, v in sorted(st.unread_names.items()))
+    print(f'{st.unread_macros} macros were not read' + (f' ({names})' if names else ''))
+    print(f'wrote {a.to}')
+    return 0
+
+
+def _findings(path, pre=None):
+    conn = graph.load_memory(path)
+    try:
+        return checks.run(conn, pre)
+    finally:
+        conn.close()
+
+
+def cmd_check(a):
+    fs = _findings(a.store)
+    if a.json:
+        print(json.dumps([dict(f, detail=checks.detail(f)) for f in fs], indent=2))
+    else:
+        conn = graph.load_memory(a.store)
+        c = conn.execute(graph.query_text('41-counts')).fetchall()[0]
+        conn.close()
+        print(f'{len(fs)} loose ends in {c["scenes"]} scenes')
+        if fs:
+            rows = [[checks.LABEL[f['kind']], f['scene'] or '$' + f['fact'], checks.detail(f), _route_text(f['route'])] for f in fs]
+            print(_table(rows, ['finding', 'scene or fact', 'why', 'proof route']))
+    return 1 if fs else 0
+
+
+def cmd_route(a):
+    conn = graph.load_memory(a.store)
+    try:
+        if a.scene:
+            rows = conn.execute(graph.query_text('30-route'), {'scene': a.scene}).fetchall()
+            if not rows:
+                print(f'no route from the start to {a.scene}')
+                return 1
+            print(f'{_route_text(rows[0]["route"])}  ({rows[0]["words"]} words)')
+        else:
+            rows = conn.execute(graph.query_text('40-routes-to-endings')).fetchall()
+            print(_table([[r['ending'], r['scenes'], r['words'], _route_text(r['route'])] for r in rows],
+                         ['ending', 'scenes', 'words', 'shortest route']))
+    finally:
+        conn.close()
+    return 0
+
+
+def cmd_whatif(a):
+    if a.what == 'cut':
+        before = {(f['kind'], f['scene'], f['fact']) for f in _findings(a.store)}
+        after = _findings(a.store, pre=[('32-cut-scene', {'scene': a.name})])
+        new = [f for f in after if (f['kind'], f['scene'], f['fact']) not in before]
+        print(f'if "{a.name}" is cut: {len(new)} new loose ends (the store is not changed)')
+        if new:
+            print(_table([[checks.LABEL[f['kind']], f['scene'] or '$' + f['fact'], _route_text(f['route'])] for f in new],
+                         ['finding', 'scene or fact', 'proof route']))
+        return 1 if new else 0
+    conn = graph.load_memory(a.store)
+    try:
+        rows = checks.without_fact(conn, a.name)
+    finally:
+        conn.close()
+    print(f'if no scene set ${a.name}: {sum(1 for r in rows if r["route"])} scene(s) that use it can still be reached')
+    if rows:
+        print(_table([[r['scene'], _route_text(r['route']) or '(cannot be reached)'] for r in rows], ['scene', 'route']))
+    return 0
+
+
+def cmd_ask(a):
+    """Run one file from queries/ and print its rows."""
+    conn = graph.load_memory(a.store)
+    try:
+        checks.mark(conn)
+        params = dict(p.split('=', 1) for p in a.param)
+        print(graph.question_of(a.query))
+        rows = conn.execute(graph.query_text(a.query), params).fetchall()
+        print(json.dumps(rows, indent=1))
+    finally:
+        conn.close()
+    return 0
+
+
+def cmd_build(a):
+    from .build import build
+    build(a.store, a.rl, a.seed)
+    return 0
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(prog='python -m loose_ends', description='Find the loose ends in a branching story.')
+    p.add_argument('--version', action='version', version=f'loose_ends {__version__}')
+    sub = p.add_subparsers(dest='cmd', required=True)
+    s = sub.add_parser('import', help='read a Twee 3 file into a new folder of notes (a Relate store)')
+    s.add_argument('story')
+    s.add_argument('--to', required=True)
+    s.set_defaults(fn=cmd_import)
+    s = sub.add_parser('check', help='list every loose end; exit 1 when there is one')
+    s.add_argument('store', nargs='?', default=DEFAULT)
+    s.add_argument('--json', action='store_true')
+    s.set_defaults(fn=cmd_check)
+    s = sub.add_parser('route', help='shortest route to each ending, or to one scene')
+    s.add_argument('scene', nargs='?')
+    s.add_argument('--store', default=DEFAULT)
+    s.set_defaults(fn=cmd_route)
+    s = sub.add_parser('whatif', help='cut a scene, or remove a fact, and see what breaks (the store is not changed)')
+    s.add_argument('what', choices=['cut', 'without-fact'])
+    s.add_argument('name')
+    s.add_argument('--store', default=DEFAULT)
+    s.set_defaults(fn=cmd_whatif)
+    s = sub.add_parser('ask', help='run one file from queries/')
+    s.add_argument('query')
+    s.add_argument('--param', action='append', default=[], help='name=value')
+    s.add_argument('--store', default=DEFAULT)
+    s.set_defaults(fn=cmd_ask)
+    s = sub.add_parser('build', help='write the .rl file and the browser seed from the notes folder')
+    s.add_argument('--store', default=DEFAULT)
+    s.add_argument('--rl', default=os.path.join(graph.ROOT, 'store', 'harbour.rl'))
+    s.add_argument('--seed', default=os.path.join(graph.ROOT, 'web', 'public', 'seed.cypher'))
+    s.set_defaults(fn=cmd_build)
+    a = p.parse_args(argv)
+    return a.fn(a)

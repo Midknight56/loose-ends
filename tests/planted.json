@@ -1,0 +1,17 @@
+{
+  "story": "story/harbour.twee",
+  "store": "store/harbour",
+  "scenes": 73,
+  "findings": [
+    ["unreachable", "old-letter", null],
+    ["unreachable", "smugglers-cove", null],
+    ["trap", "fog-1", null],
+    ["trap", "fog-2", null],
+    ["trap", "fog-3", null],
+    ["dead_stop", "old-pier", null],
+    ["broken_link", "fishmonger", null],
+    ["fact_never_set", null, "has_permit"],
+    ["fact_skipped", "gallery", "keeper_name"],
+    ["gate_lock", "boathouse", "has_oar"]
+  ]
+}
