@@ -296,7 +296,7 @@ runs over, the page ends the engine's worker and starts a new one.
 
 ### Run the tests
 
-The README test cannot run this block, because it would run itself. Expected: `pytest` prints `28 passed` and exits
+The README test cannot run this block, because it would run itself. Expected: `pytest` prints `27 passed` and exits
 0; Playwright prints `9 passed`.
 
 ```powershell
