@@ -177,7 +177,7 @@ Dead stop: no choice, not an ending            old-pier        No choice here, a
 Broken link: scene never written               fishmonger      Chosen from market, but this scene was never written.                                                           dock > market > fishmonger
 Fact needed but never set                      $has_permit     Used at ferry-office, but no scene sets it.
 Fact used, but a reader can arrive without it  gallery         The text uses $keeper_name, but a reader can arrive here without passing cottage, the only scene that sets it.  dock > cliff-foot > cliff-path > cliff-top > lighthouse-door > lighthouse-hall > stairs > landing > gallery
-Gate locks the reader in                       boathouse       A reader can arrive here without $has_oar, and then every choice is shut.                                       dock > slipway > boathouse
+Gate locks the reader in                       boathouse       A reader can arrive here and find every choice shut: each one needs $has_oar, which this reader does not hold.  dock > slipway > boathouse
 exit code 1
 0 loose ends in 73 scenes
 exit code 0
@@ -193,12 +193,12 @@ finding                    scene or fact  proof route
 Fact needed but never set  $boat_count
 exit code 1
 Two keys: 5 scenes, 7 choices, 2 facts, start "Start"
-every macro and branch was read
-wrote store/my-story
+every macro, branch and set was read
+wrote store/two-exits
 1 loose end in 5 scenes
-finding                   scene or fact  why                                                                               proof route
-------------------------  -------------  --------------------------------------------------------------------------------  ------------
-Gate locks the reader in  Room           A reader can arrive here without $bread or $iron, and then every choice is shut.  Start > Room
+finding                   scene or fact  why                                                                                                                    proof route
+------------------------  -------------  ---------------------------------------------------------------------------------------------------------------------  ------------
+Gate locks the reader in  Room           A reader can arrive here and find every choice shut: each one needs $bread or $iron, which this reader does not hold.  Start > Room
 exit code 1
 Relate v1.5.0
 License: Apache 2.0 (binary)
@@ -208,11 +208,11 @@ License: Apache 2.0 (binary)
 | "old-letter"     |
 | "smugglers-cove" |
 +------------------+
-+-------------+-------------------------+-------------+
-| scene       | state                   | missing     |
-+-------------+-------------------------+-------------+
-| "boathouse" | "boathouse|boat_count," | ["has_oar"] |
-+-------------+-------------------------+-------------+
++-------------+-------------------------+-------------+---------+
+| scene       | state                   | missing     | closing |
++-------------+-------------------------+-------------+---------+
+| "boathouse" | "boathouse|boat_count," | ["has_oar"] | []      |
++-------------+-------------------------+-------------+---------+
 ```
 
 **PowerShell** (Windows; no activation is needed, every line calls the virtual environment's own Python). It prints
@@ -272,7 +272,16 @@ It prints this. `key-loop.twee` has a maze whose gate opens only for a reader wh
 straight to the hall can still move, but never get out:
 
 ```text
-(filled by the README test)
+The maze and the key: 6 scenes, 7 choices, 1 fact, start "Start"
+every macro, branch and set was read
+wrote store/my-story
+1 loose end in 6 scenes
+finding                                                 scene or fact  why                                                                                                                                      proof route
+------------------------------------------------------  -------------  ---------------------------------------------------------------------------------------------------------------------------------------  ------------
+Stuck visit: this reader can no longer reach an ending  Hall           A reader who arrives holding no facts can still move, but no choice from here leads to any ending. Other readers here can still finish.  Start > Hall
+exit code 1
+wrote ./my-story.rl (7 nodes, 8 relationships), ./my-story.cypher, 29 query files
+wrote ./my-story-play.rl (the same graph plus 9 reader states)
 ```
 
 What the importer reads:
