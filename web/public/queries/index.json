@@ -13,5 +13,6 @@
  "32-cut-scene.cypher",
  "33-uses-fact.cypher",
  "40-routes-to-endings.cypher",
- "41-counts.cypher"
+ "41-counts.cypher",
+ "42-search.cypher"
 ]

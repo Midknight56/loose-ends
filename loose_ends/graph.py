@@ -17,6 +17,7 @@ QUERIES = os.path.join(ROOT, 'queries')
 SCHEMA = [
     'CREATE CONSTRAINT scene_name IF NOT EXISTS FOR (s:Scene) REQUIRE s.name IS UNIQUE',
     'CREATE CONSTRAINT fact_name IF NOT EXISTS FOR (f:Fact) REQUIRE f.name IS UNIQUE',
+    'CREATE FULLTEXT INDEX scene_text IF NOT EXISTS FOR (s:Scene) ON EACH [s.title, s.body]',
 ]
 
 

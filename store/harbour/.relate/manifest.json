@@ -1,7 +1,7 @@
 {
   "codec": "markdown",
-  "checkpoint_lsn": 9,
-  "commit_ts": 9,
+  "checkpoint_lsn": 10,
+  "commit_ts": 10,
   "value_encoding": 2,
   "next_node_id": 82,
   "next_rel_id": 125,
@@ -27,6 +27,18 @@
         "name#RANGE#scene_name"
       ],
       "type": "RANGE",
+      "index_config": {},
+      "entity_type": "NODE"
+    },
+    {
+      "name": "scene_text",
+      "labels": [
+        "Scene"
+      ],
+      "properties": [
+        "title,body#FULLTEXT#scene_text"
+      ],
+      "type": "FULLTEXT",
       "index_config": {},
       "entity_type": "NODE"
     }
@@ -92,11 +104,38 @@
           "name"
         ],
         "with_properties": []
+      },
+      "scene_text": {
+        "kind": "Fulltext",
+        "relationship": false,
+        "labels": [
+          "Scene"
+        ],
+        "properties": [
+          "title",
+          "body"
+        ],
+        "with_properties": []
       }
     },
     "index_options": {
       "fact_name": {},
-      "scene_name": {}
+      "scene_name": {},
+      "scene_text": {
+        "indexConfig": {
+          "t": "map",
+          "v": {
+            "fulltext.analyzer": {
+              "t": "string",
+              "v": "standard-no-stop-words"
+            },
+            "fulltext.eventually_consistent": {
+              "t": "bool",
+              "v": false
+            }
+          }
+        }
+      }
     },
     "graph_types": {},
     "current_graph_type": {
@@ -126,407 +165,407 @@
     "Fact/boat_count.md": {
       "len": 36,
       "crc": 2905009424,
-      "mtime": 1796358910925243200
+      "mtime": 1796359185854157600
     },
     "Fact/boat_name.md": {
       "len": 35,
       "crc": 1244761355,
-      "mtime": 1796358910926245300
+      "mtime": 1796359185855158100
     },
     "Fact/has_oar.md": {
       "len": 33,
       "crc": 3272328108,
-      "mtime": 1796358910926743800
+      "mtime": 1796359185856164500
     },
     "Fact/has_oil.md": {
       "len": 33,
       "crc": 3375951392,
-      "mtime": 1796358910928261700
+      "mtime": 1796359185857173000
     },
     "Fact/has_permit.md": {
       "len": 36,
       "crc": 2470843265,
-      "mtime": 1796358910928759200
+      "mtime": 1796359185858172600
     },
     "Fact/heard_story.md": {
       "len": 37,
       "crc": 4200471987,
-      "mtime": 1796358910930274500
+      "mtime": 1796359185859172800
     },
     "Fact/keeper_name.md": {
       "len": 37,
       "crc": 3763079914,
-      "mtime": 1796358910931781000
+      "mtime": 1796359185861175000
     },
     "Fact/town_awake.md": {
       "len": 36,
       "crc": 1222454059,
-      "mtime": 1796358910932289900
+      "mtime": 1796359185862173300
     },
     "Scene/bakers-cart.md": {
       "len": 244,
       "crc": 3170418581,
-      "mtime": 1796358910933290100
+      "mtime": 1796359185863172500
     },
     "Scene/bakery.md": {
       "len": 411,
       "crc": 3515991879,
-      "mtime": 1796358910934289500
+      "mtime": 1796359185864172900
     },
     "Scene/beacon-hill.md": {
       "len": 390,
       "crc": 1931670219,
-      "mtime": 1796358910934789600
+      "mtime": 1796359185864673400
     },
     "Scene/beacon-wait.md": {
       "len": 429,
       "crc": 1860907575,
-      "mtime": 1796358910935788500
+      "mtime": 1796359185865173300
     },
     "Scene/bell-tower.md": {
       "len": 450,
       "crc": 1022619161,
-      "mtime": 1796358910936290000
+      "mtime": 1796359185866688100
     },
     "Scene/boathouse.md": {
       "len": 326,
       "crc": 3999581006,
-      "mtime": 1796358910937297100
+      "mtime": 1796359185867695500
     },
     "Scene/build-fire.md": {
       "len": 290,
       "crc": 2324562430,
-      "mtime": 1796358910937805700
+      "mtime": 1796359185867695500
     },
     "Scene/church.md": {
       "len": 367,
       "crc": 2981304670,
-      "mtime": 1796358910938812700
+      "mtime": 1796359185868743300
     },
     "Scene/clerk.md": {
       "len": 324,
       "crc": 2908329333,
-      "mtime": 1796358910939834300
+      "mtime": 1796359185869782700
     },
     "Scene/cliff-bench.md": {
       "len": 279,
       "crc": 1396491150,
-      "mtime": 1796358910940842300
+      "mtime": 1796359185870291200
     },
     "Scene/cliff-foot.md": {
       "len": 540,
       "crc": 1495153718,
-      "mtime": 1796358910941840400
+      "mtime": 1796359185871806400
     },
     "Scene/cliff-path.md": {
       "len": 563,
       "crc": 1353288514,
-      "mtime": 1796358910941840400
+      "mtime": 1796359185871806400
     },
     "Scene/cliff-top.md": {
       "len": 561,
       "crc": 816943739,
-      "mtime": 1796358910943353700
+      "mtime": 1796359185873321000
     },
     "Scene/cottage-road.md": {
       "len": 445,
       "crc": 1879940036,
-      "mtime": 1796358910943855000
+      "mtime": 1796359185874320000
     },
     "Scene/cottage.md": {
       "len": 510,
       "crc": 2335751386,
-      "mtime": 1796358910945362900
+      "mtime": 1796359185875837900
     },
     "Scene/crypt.md": {
       "len": 307,
       "crc": 3417304735,
-      "mtime": 1796358910945362900
+      "mtime": 1796359185876336300
     },
     "Scene/dock.md": {
       "len": 915,
       "crc": 1847174137,
-      "mtime": 1796358910946870100
+      "mtime": 1796359185877337500
     },
     "Scene/ending-beacon.md": {
       "len": 250,
       "crc": 4240369878,
-      "mtime": 1796358910946870100
+      "mtime": 1796359185878336900
     },
     "Scene/ending-relit.md": {
       "len": 262,
       "crc": 517870029,
-      "mtime": 1796358910948379400
+      "mtime": 1796359185878837100
     },
     "Scene/ending-shelter.md": {
       "len": 278,
       "crc": 2615422869,
-      "mtime": 1796358910949384700
+      "mtime": 1796359185880337700
     },
     "Scene/ferry-deck.md": {
       "len": 274,
       "crc": 1366523160,
-      "mtime": 1796358910951404400
+      "mtime": 1796359185881337000
     },
     "Scene/ferry-office.md": {
       "len": 425,
       "crc": 2831134228,
-      "mtime": 1796358910952410400
+      "mtime": 1796359185882335800
     },
     "Scene/ferry.md": {
       "len": 274,
       "crc": 2428333665,
-      "mtime": 1796358910953417600
+      "mtime": 1796359185882836500
     },
     "Scene/fill-lamp.md": {
       "len": 235,
       "crc": 2646546232,
-      "mtime": 1796358910953417600
+      "mtime": 1796359185883836800
     },
     "Scene/fishmonger.md": {
       "len": 37,
       "crc": 3610146923,
-      "mtime": 1796358910954929900
+      "mtime": 1796359185884843500
     },
     "Scene/fog-1.md": {
       "len": 238,
       "crc": 1809333800,
-      "mtime": 1796358910955430100
+      "mtime": 1796359185885850900
     },
     "Scene/fog-2.md": {
       "len": 287,
       "crc": 3436896821,
-      "mtime": 1796358910956443500
+      "mtime": 1796359185887351400
     },
     "Scene/fog-3.md": {
       "len": 215,
       "crc": 689649197,
-      "mtime": 1796358910956943600
+      "mtime": 1796359185888862600
     },
     "Scene/gallery.md": {
       "len": 405,
       "crc": 2017563345,
-      "mtime": 1796358910957950300
+      "mtime": 1796359185889363100
     },
     "Scene/garden-shed.md": {
       "len": 206,
       "crc": 1586572573,
-      "mtime": 1796358910958957400
+      "mtime": 1796359185889864300
     },
     "Scene/garden.md": {
       "len": 573,
       "crc": 3262062344,
-      "mtime": 1796358910958957400
+      "mtime": 1796359185890871200
     },
     "Scene/gather-wood.md": {
       "len": 282,
       "crc": 3123485594,
-      "mtime": 1796358910960470700
+      "mtime": 1796359185891879800
     },
     "Scene/goat-track.md": {
       "len": 363,
       "crc": 724868677,
-      "mtime": 1796358910960470700
+      "mtime": 1796359185892695900
     },
     "Scene/gull-rock.md": {
       "len": 293,
       "crc": 1172487741,
-      "mtime": 1796358910961983800
+      "mtime": 1796359185892695900
     },
     "Scene/harbour-master.md": {
       "len": 541,
       "crc": 4029766883,
-      "mtime": 1796358910961983800
+      "mtime": 1796359185893702500
     },
     "Scene/harbour-wall.md": {
       "len": 427,
       "crc": 390050887,
-      "mtime": 1796358910963496900
+      "mtime": 1796359185894720600
     },
     "Scene/jetty-ladder.md": {
       "len": 292,
       "crc": 3873033987,
-      "mtime": 1796358910964504500
+      "mtime": 1796359185896264200
     },
     "Scene/jetty-store.md": {
       "len": 307,
       "crc": 2144796851,
-      "mtime": 1796358910966053900
+      "mtime": 1796359185897270400
     },
     "Scene/jetty.md": {
       "len": 420,
       "crc": 3795142091,
-      "mtime": 1796358910966553600
+      "mtime": 1796359185897270400
     },
     "Scene/keeper-note.md": {
       "len": 277,
       "crc": 1961495317,
-      "mtime": 1796358910967559900
+      "mtime": 1796359185898813800
     },
     "Scene/kitchen.md": {
       "len": 348,
       "crc": 3894762430,
-      "mtime": 1796358910968067100
+      "mtime": 1796359185898813800
     },
     "Scene/lamp-room.md": {
       "len": 452,
       "crc": 317412537,
-      "mtime": 1796358910969068600
+      "mtime": 1796359185900330800
     },
     "Scene/landing.md": {
       "len": 375,
       "crc": 15592086,
-      "mtime": 1796358910970075200
+      "mtime": 1796359185900832600
     },
     "Scene/lens-cupboard.md": {
       "len": 258,
       "crc": 30136532,
-      "mtime": 1796358910971082800
+      "mtime": 1796359185901839900
     },
     "Scene/lens-repair.md": {
       "len": 429,
       "crc": 4041366691,
-      "mtime": 1796358910971082800
+      "mtime": 1796359185902845100
     },
     "Scene/lens.md": {
       "len": 379,
       "crc": 1756794310,
-      "mtime": 1796358910972599700
+      "mtime": 1796359185903345500
     },
     "Scene/light-wick.md": {
       "len": 329,
       "crc": 2057821622,
-      "mtime": 1796358910973106900
+      "mtime": 1796359185904346600
     },
     "Scene/lighthouse-door.md": {
       "len": 258,
       "crc": 1885940296,
-      "mtime": 1796358910974113300
+      "mtime": 1796359185904847400
     },
     "Scene/lighthouse-hall.md": {
       "len": 492,
       "crc": 2431194145,
-      "mtime": 1796358910975128900
+      "mtime": 1796359185905847100
     },
     "Scene/logbook.md": {
       "len": 271,
       "crc": 1614895989,
-      "mtime": 1796358910975628900
+      "mtime": 1796359185906346900
     },
     "Scene/market-rope.md": {
       "len": 325,
       "crc": 3285673523,
-      "mtime": 1796358910976637200
+      "mtime": 1796359185907346900
     },
     "Scene/market.md": {
       "len": 603,
       "crc": 1967215067,
-      "mtime": 1796358910977145200
+      "mtime": 1796359185908346600
     },
     "Scene/net-shed.md": {
       "len": 437,
       "crc": 1543135698,
-      "mtime": 1796358910978153000
+      "mtime": 1796359185908846900
     },
     "Scene/office-map.md": {
       "len": 530,
       "crc": 2952269027,
-      "mtime": 1796358910978661100
+      "mtime": 1796359185909847100
     },
     "Scene/oil-store.md": {
       "len": 296,
       "crc": 1595712896,
-      "mtime": 1796358910980174800
+      "mtime": 1796359185910846400
     },
     "Scene/old-letter.md": {
       "len": 327,
       "crc": 2569506854,
-      "mtime": 1796358910980681700
+      "mtime": 1796359185911346600
     },
     "Scene/old-pier.md": {
       "len": 236,
       "crc": 4067713364,
-      "mtime": 1796358910981686600
+      "mtime": 1796359185912346400
     },
     "Scene/ring-bell.md": {
       "len": 404,
       "crc": 3398042179,
-      "mtime": 1796358910982688700
+      "mtime": 1796359185912847700
     },
     "Scene/rocks.md": {
       "len": 290,
       "crc": 223980051,
-      "mtime": 1796358910983688100
+      "mtime": 1796359185913847000
     },
     "Scene/row-out.md": {
       "len": 295,
       "crc": 3605640673,
-      "mtime": 1796358910984187000
+      "mtime": 1796359185914346500
     },
     "Scene/school.md": {
       "len": 299,
       "crc": 3086686886,
-      "mtime": 1796358910985702000
+      "mtime": 1796359185915351600
     },
     "Scene/sea-cave.md": {
       "len": 318,
       "crc": 1678882639,
-      "mtime": 1796358910986201500
+      "mtime": 1796359185915351600
     },
     "Scene/sheep-pen.md": {
       "len": 281,
       "crc": 2923166854,
-      "mtime": 1796358910986702300
+      "mtime": 1796359185916894500
     },
     "Scene/slipway.md": {
       "len": 401,
       "crc": 754914778,
-      "mtime": 1796358910987708600
+      "mtime": 1796359185916894500
     },
     "Scene/smugglers-cove.md": {
       "len": 297,
       "crc": 3839040446,
-      "mtime": 1796358910988717500
+      "mtime": 1796359185918406500
     },
     "Scene/spyglass.md": {
       "len": 380,
       "crc": 3304693201,
-      "mtime": 1796358910989725000
+      "mtime": 1796359185918907500
     },
     "Scene/square.md": {
       "len": 771,
       "crc": 625151571,
-      "mtime": 1796358910990232400
+      "mtime": 1796359185919906900
     },
     "Scene/stairs.md": {
       "len": 253,
       "crc": 180449931,
-      "mtime": 1796358910990733000
+      "mtime": 1796359185920407600
     },
     "Scene/storm-cellar.md": {
       "len": 295,
       "crc": 2920450481,
-      "mtime": 1796358910991740500
+      "mtime": 1796359185921407900
     },
     "Scene/tavern-story.md": {
       "len": 401,
       "crc": 1795967421,
-      "mtime": 1796358910992247800
+      "mtime": 1796359185921907800
     },
     "Scene/tavern.md": {
       "len": 421,
       "crc": 850989887,
-      "mtime": 1796358910993249100
+      "mtime": 1796359185922907000
     },
     "Scene/town-hall.md": {
       "len": 514,
       "crc": 3907462013,
-      "mtime": 1796358910994249100
+      "mtime": 1796359185923407200
     },
     "Scene/window-view.md": {
       "len": 255,
       "crc": 3192938829,
-      "mtime": 1796358910994749100
+      "mtime": 1796359185923907200
     }
   },
   "node_ids": {

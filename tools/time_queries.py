@@ -8,7 +8,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from loose_ends import checks, graph  # noqa: E402
 
-PARAMS = {'scene': 'gallery', 'fact': 'has_oil'}
+PARAMS = {'scene': 'gallery', 'fact': 'has_oil', 'q': 'lamp oil'}
 conn = graph.load_memory(sys.argv[1])
 times = {}
 conn.autocommit = False
