@@ -33,7 +33,8 @@ def section(text):
 
 def blocks(text):
     sec, off = section(text)
-    bash = re.search(r'```bash\n(.*?)```\s*```text\n(.*?)```', sec, re.S)
+    # the first bash block, then (after a line of text, with no other block between) its output block
+    bash = re.search(r'```bash\n(.*?)```(?:(?!```).)*?```text\n(.*?)```', sec, re.S)
     ps = re.search(r'```powershell\n(.*?)```', sec, re.S)
     assert bash and ps, 'the README needs one bash block with its text block, and one powershell block'
     return bash, ps, off
