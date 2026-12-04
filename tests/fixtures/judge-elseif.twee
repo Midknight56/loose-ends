@@ -1,0 +1,15 @@
+:: StoryTitle
+Earlier branch wins
+
+:: StoryData
+{"start":"Start"}
+
+:: Start
+<<set $pass to true>><<set $coin to true>>
+<<if $pass>>[[Finish->End]]<<elseif $coin>>[[Enter fog->Fog]]<</if>>
+
+:: Fog
+[[Fog]]
+
+:: End [ending]
+The end.

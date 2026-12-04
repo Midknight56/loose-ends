@@ -1,7 +1,8 @@
 """The checks. Every statement lives in queries/; this file only runs them in order.
 
 First the play walk unfolds the story into reader states: (:State) nodes, each a scene plus the facts the reader
-holds when they stand there, joined by [:STEP] for every choice that is open to that reader. Every check and every
+holds when they stand there, joined by [:STEP] when one or more choices lead that reader from one state to the
+next. Every check and every
 route then reads those states, so a route never takes a choice whose needs the reader does not hold.
 
 The states are written inside a transaction that is rolled back (or into a throwaway copy), so a check never
@@ -11,11 +12,12 @@ from __future__ import annotations
 
 from .graph import query_text
 
-KINDS = ['unreachable', 'locked_out', 'trap', 'dead_stop', 'broken_link', 'fact_never_set', 'fact_skipped', 'gate_lock']
+KINDS = ['unreachable', 'locked_out', 'trap', 'stuck_visit', 'dead_stop', 'broken_link', 'fact_never_set', 'fact_skipped', 'gate_lock']
 LABEL = {
     'unreachable': 'Unreachable scene',
     'locked_out': 'Locked out: no reader can enter',
     'trap': 'Trap: no way to any ending',
+    'stuck_visit': 'Stuck visit: this reader can no longer reach an ending',
     'dead_stop': 'Dead stop: no choice, not an ending',
     'broken_link': 'Broken link: scene never written',
     'fact_never_set': 'Fact needed but never set',
@@ -101,6 +103,9 @@ def collect(conn) -> list[dict]:
                     'route': _route(conn, '37-route-to-state', {'key': r['state']}), 'set_by': sorted(set(r['set_by']))})
     for r in q(conn, '26-gates'):
         out.append({'kind': 'gate_lock', 'scene': r['scene'], 'fact': ', '.join(sorted(r['missing'])) or None,
+                    'closing': sorted(r['closing']), 'route': _route(conn, '37-route-to-state', {'key': r['state']})})
+    for r in q(conn, '28-stuck-visits'):
+        out.append({'kind': 'stuck_visit', 'scene': r['scene'], 'fact': None, 'held': list(r['held']),
                     'route': _route(conn, '37-route-to-state', {'key': r['state']})})
     order = {k: i for i, k in enumerate(KINDS)}
     out.sort(key=lambda f: (order[f['kind']], f['scene'] or '', f['fact'] or ''))
@@ -142,9 +147,17 @@ def detail(f: dict) -> str:
     if k == 'fact_skipped':
         return ('The text uses $' + f['fact'] + ', but a reader can arrive here without passing ' +
                 ', '.join(f.get('set_by', [])) + ', the only scene that sets it.')
+    if k == 'stuck_visit':
+        held = ', '.join('$' + x for x in f.get('held') or []) or 'no facts'
+        return ('A reader who arrives holding ' + held + ' can still move, but no choice from here leads to any '
+                'ending. Other readers here can still finish.')
     if k == 'gate_lock':
-        return ('A reader can arrive here without ' + ' or '.join('$' + x for x in (f['fact'] or '').split(', ') if x) +
-                ', and then every choice is shut.')
+        parts = []
+        if f['fact']:
+            parts.append('needs ' + ' or '.join('$' + x for x in f['fact'].split(', ')) + ', which this reader does not hold')
+        if f.get('closing'):
+            parts.append('is closed by ' + ' or '.join('$' + x for x in f['closing']) + ', which this reader holds')
+        return 'A reader can arrive here and find every choice shut: each one ' + ' or '.join(parts) + '.'
     return ''
 
 

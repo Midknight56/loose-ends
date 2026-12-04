@@ -11,7 +11,8 @@ from loose_ends import graph, twee
 
 NODE = shutil.which('node')
 FILES = ['tests/fixtures/links.twee', 'tests/fixtures/conditions.twee', 'tests/fixtures/hall.twee',
-         'tests/fixtures/two-exits.twee', 'story/harbour.twee', 'story/harbour-fixed.twee']
+         'tests/fixtures/two-exits.twee', 'tests/fixtures/judge-elseif.twee', 'tests/fixtures/else-chain.twee',
+         'tests/fixtures/cond-set.twee', 'tests/fixtures/key-loop.twee', 'story/harbour.twee', 'story/harbour-fixed.twee']
 
 
 @pytest.mark.parametrize('name', FILES)

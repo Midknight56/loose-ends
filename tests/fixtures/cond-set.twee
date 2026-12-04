@@ -1,0 +1,22 @@
+:: StoryTitle
+A set inside a condition
+
+:: StoryData
+{"start":"Start"}
+
+:: Start
+You stand in the square.<<if $map>><<set $gold to true>><</if>>
+[[Go to the shop->Shop]]
+[[Go to the vault->Vault]]
+
+:: Shop
+<<set $map to true>>The shopkeeper hands you a map.
+[[Back to the square->Start]]
+
+:: Vault
+The vault door has a slot for gold.
+<<if $gold>>[[Open the vault->Rich]]<</if>>
+[[Back to the square->Start]]
+
+:: Rich [ending]
+You are rich.

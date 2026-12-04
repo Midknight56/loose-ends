@@ -29,11 +29,13 @@ def cmd_import(a):
     if rows['missing']:
         print(f'{len(rows["missing"])} choice target(s) were never written: {", ".join(rows["missing"])}')
     if st.unread_macros:
-        print(f'{st.unread_macros} macros or branches were not read; the checks do not see what they do:')
+        where = [s for s in st.scenes if s.unread]
+        print(f'{st.unread_macros} forms in {len(where)} passage{"" if len(where) == 1 else "s"} were not read, '
+              'so the check of this story will be partial:')
         for k, v in sorted(st.unread_names.items(), key=lambda kv: (-kv[1], kv[0])):
             print(f'  {k} x{v}')
     else:
-        print('every macro and branch was read')
+        print('every macro, branch and set was read')
     print(f'wrote {a.to}')
     return 0
 
@@ -46,18 +48,29 @@ def _findings(path, pre=None):
         conn.close()
 
 
+PARTIAL = 3  # exit code: the check ran, but some passages hold forms that were not read
+
+
 def cmd_check(a):
     fs = _findings(a.store)
+    conn = graph.load_memory(a.store)
+    c = conn.execute(graph.query_text('41-counts')).fetchall()[0]
+    part = [{'scene': r['scene'], 'unread': list(r['unread'])} for r in conn.execute(graph.query_text('43-partial')).fetchall()]
+    conn.close()
     if a.json:
-        print(json.dumps([dict(f, detail=checks.detail(f)) for f in fs], indent=2))
+        print(json.dumps({'partial': part, 'findings': [dict(f, detail=checks.detail(f)) for f in fs]}, indent=2))
     else:
-        conn = graph.load_memory(a.store)
-        c = conn.execute(graph.query_text('41-counts')).fetchall()[0]
-        conn.close()
+        if part:
+            print(f'PARTIAL CHECK: {len(part)} passage{" holds" if len(part) == 1 else "s hold"} forms that were not read. '
+                  'Loose ends that depend on them can be missing or wrong:')
+            for p in part:
+                print(f'  {p["scene"]}: ' + '; '.join(p['unread']))
         print(f'{len(fs)} loose end{"" if len(fs) == 1 else "s"} in {c["scenes"]} scenes')
         if fs:
             rows = [[checks.LABEL[f['kind']], f['scene'] or '$' + f['fact'], checks.detail(f), _route_text(f['route'])] for f in fs]
             print(_table(rows, ['finding', 'scene or fact', 'why', 'proof route']))
+    if part:
+        return PARTIAL
     return 1 if fs else 0
 
 
@@ -126,7 +139,7 @@ def main(argv=None) -> int:
     s.add_argument('story')
     s.add_argument('--to', required=True)
     s.set_defaults(fn=cmd_import)
-    s = sub.add_parser('check', help='list every loose end; exit 1 when there is one')
+    s = sub.add_parser('check', help='list every loose end; exit 0 when none, 1 when there is one, 3 when the check is partial')
     s.add_argument('store', nargs='?', default=DEFAULT)
     s.add_argument('--json', action='store_true')
     s.set_defaults(fn=cmd_check)

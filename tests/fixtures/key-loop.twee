@@ -1,0 +1,30 @@
+:: StoryTitle
+The maze and the key
+
+:: StoryData
+{"start":"Start"}
+
+:: Start
+Two doors.
+[[Go to the shed->Shed]]
+[[Go to the hall->Hall]]
+
+:: Shed
+<<set $key to true>>You find a key.
+[[Go to the hall->Hall]]
+
+:: Hall
+A door shuts behind you.
+[[Into the maze->Maze]]
+
+:: Maze
+Hedges.
+[[Turn left->Maze2]]
+
+:: Maze2
+More hedges and a locked gate.
+[[Turn right->Maze]]
+<<if $key>>[[Unlock the gate->Out]]<</if>>
+
+:: Out [ending]
+You are free.

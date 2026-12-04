@@ -39,21 +39,31 @@ def story_rows(story: Story) -> dict:
         extra = [t for t in s.tags if t != 'ending']
         if extra:
             row['tags'] = extra
+        if s.unread:
+            row['unread'] = sorted(s.unread)
         scenes.append(row)
-        for f in s.sets:
-            facts.add(f)
-            sets.append({'s': s.name, 'f': f})
+        for st in s.sets:
+            facts.add(st.name)
+            facts.update(st.needs + st.blocks)
+            props = {}
+            if st.needs:
+                props['needs'] = st.needs
+            if st.blocks:
+                props['blocks'] = st.blocks
+            sets.append({'s': s.name, 'f': st.name, 'p': props})
         for f in s.assumes:
             facts.add(f)
             assumes.append({'s': s.name, 'f': f})
         for c in s.choices:
-            facts.update(c.needs)
-            if c.text is None and not c.needs:
+            facts.update(c.needs + c.blocks)
+            if c.text is None and not c.needs and not c.blocks:
                 bare.append({'a': s.name, 'b': c.target})
             else:
                 props = {'choice': c.text if c.text is not None else title_of(c.target)}
                 if c.needs:
                     props['needs'] = c.needs
+                if c.blocks:
+                    props['blocks'] = c.blocks
                 links.append({'a': s.name, 'b': c.target, 'p': props})
     missing = sorted({r['b'] for r in links + bare} - names)
     return {'scenes': scenes, 'facts': sorted(facts), 'sets': sets, 'assumes': assumes, 'links': links,
@@ -69,7 +79,7 @@ def write_story(conn, story: Story) -> dict:
     # for a hand-written link to a missing note).
     conn.execute('UNWIND $rows AS name CREATE (:Scene {name: name})', {'rows': rows['missing']})
     conn.execute('UNWIND $rows AS name CREATE (:Fact {name: name})', {'rows': rows['facts']})
-    conn.execute('UNWIND $rows AS r MATCH (s:Scene {name: r.s}) MATCH (f:Fact {name: r.f}) CREATE (s)-[:SETS]->(f)',
+    conn.execute('UNWIND $rows AS r MATCH (s:Scene {name: r.s}) MATCH (f:Fact {name: r.f}) CREATE (s)-[x:SETS]->(f) SET x = r.p',
                  {'rows': rows['sets']})
     conn.execute('UNWIND $rows AS r MATCH (s:Scene {name: r.s}) MATCH (f:Fact {name: r.f}) CREATE (s)-[:ASSUMES]->(f)',
                  {'rows': rows['assumes']})

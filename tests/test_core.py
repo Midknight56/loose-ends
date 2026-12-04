@@ -154,14 +154,15 @@ def test_conditions_read_or_counted():
     """Every branch keeps its needs, or the importer says it could not read it. Nothing is lost in silence."""
     st = twee.parse(open(os.path.join(ROOT, 'tests', 'fixtures', 'conditions.twee'), encoding='utf-8').read())
     s = st.scenes[0]
-    assert [(c.target, c.needs) for c in s.choices] == [
-        ('One', ['a']), ('Two', ['b']), ('Three', []), ('Four', []), ('Five', ['c', 'd']), ('Six', ['e']), ('Seven', [])]
-    assert s.sets == ['lamp']
+    assert [(c.target, c.needs, c.blocks) for c in s.choices] == [
+        ('One', ['a'], []), ('Two', ['b'], ['a']), ('Three', [], ['a', 'b']), ('Four', [], []),
+        ('Five', ['c', 'd'], []), ('Six', ['e'], []), ('Seven', [], ['e'])]
+    assert [x.name for x in s.sets] == ['lamp']
     assert st.unread_names == {
-        '<<else>> branch (read as always open)': 1,
         '<<if>> condition not read (its links read as always open)': 1,
         '<<set>> to false (read as no change)': 1,
-        '(else:) branch (read as always open)': 1,
+        '(else-if:) after a condition with "and" (read as if the earlier branch were false)': 1,
+        '(else:) after a condition with "and" (read as if the earlier branch were false)': 1,
     }
     assert st.unread_macros == 4
 

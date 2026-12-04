@@ -17,21 +17,30 @@ def found(conn):
 
 
 def playable(conn, route):
-    """True when a reader can take this route: every step is a choice, and its needs are held at that point."""
+    """True when a reader can take this route: every step is a choice whose needs the reader holds and whose blocks
+    (facts that close it) the reader does not hold. A scene's sets apply on arrival; a set inside a condition only
+    when the condition holds then. Written apart from the queries, in plain Python."""
     start = conn.execute('MATCH (s:Scene {start: true}) RETURN s.name AS s').fetchall()[0]['s']
     if route[0] != start:
         return False
     sets = {}
-    for r in conn.execute('MATCH (s:Scene)-[:SETS]->(f:Fact) RETURN s.name AS s, f.name AS f').fetchall():
-        sets.setdefault(r['s'], set()).add(r['f'])
+    for r in conn.execute('MATCH (s:Scene)-[x:SETS]->(f:Fact) RETURN s.name AS s, f.name AS f, '
+                          'coalesce(x.needs, []) AS n, coalesce(x.blocks, []) AS b').fetchall():
+        sets.setdefault(r['s'], []).append((r['f'], set(r['n']), set(r['b'])))
     links = {}
-    for r in conn.execute('MATCH (a:Scene)-[r:LEADS_TO]->(b:Scene) RETURN a.name AS a, b.name AS b, coalesce(r.needs, []) AS n').fetchall():
-        links.setdefault((r['a'], r['b']), []).append(set(r['n']))
-    held = set(sets.get(start, ()))
+    for r in conn.execute('MATCH (a:Scene)-[r:LEADS_TO]->(b:Scene) RETURN a.name AS a, b.name AS b, '
+                          'coalesce(r.needs, []) AS n, coalesce(r.blocks, []) AS bl').fetchall():
+        links.setdefault((r['a'], r['b']), []).append((set(r['n']), set(r['bl'])))
+
+    def arrive(scene, held):
+        base = held | {f for f, n, b in sets.get(scene, []) if not n and not b}
+        return base | {f for f, n, b in sets.get(scene, []) if (n or b) and n <= base and not (b & base)}
+
+    held = arrive(start, set())
     for a, b in zip(route, route[1:]):
-        if not any(n <= held for n in links.get((a, b), [])):
+        if not any(n <= held and not (bl & held) for n, bl in links.get((a, b), [])):
             return False
-        held |= sets.get(b, set())
+        held = arrive(b, held)
     return True
 
 
@@ -134,5 +143,49 @@ def test_whatif_counts_are_exact():
         assert len(new([('32-cut-scene', {'scene': 'lighthouse-door'})])) == want['cut lighthouse-door']
         assert len(new([('31-remove-setters', {'fact': 'has_oil'})])) == want['without has_oil']
         assert new([('31-remove-setters', {'fact': 'boat_count'})]) == [('fact_never_set', None, 'boat_count')]
+    finally:
+        conn.close()
+
+
+def test_a_visit_without_the_key_is_stuck_though_others_can_finish():
+    conn = story_conn('key-loop.twee')
+    try:
+        fs = checks.run(conn)
+        assert checks.summary(fs) == [('stuck_visit', 'Hall', None)]
+        f = fs[0]
+        assert f['route'] == ['Start', 'Hall']
+        assert f['held'] == []
+        assert playable(conn, f['route'])
+        assert 'can still move, but no choice from here leads to any ending' in checks.detail(f)
+        # the same hall, entered with the key, still finishes
+        assert checks.route_to(conn, 'Out')['route'] == ['Start', 'Shed', 'Hall', 'Maze', 'Maze2', 'Out']
+    finally:
+        conn.close()
+
+
+def test_whatif_routes_are_playable_in_the_edited_copy_only():
+    """Without $has_oil, every what if route is playable in the edited copy. The relit route passes the oil store;
+    in the original it can fill the lamp, in the edited copy that choice is shut."""
+    conn = graph.load_memory(NOTES)
+    try:
+        relit = checks.route_to(conn, 'ending-relit')['route']
+        i = relit.index('fill-lamp')
+        assert 'oil-store' in relit[:i]
+        assert playable(conn, relit[:i + 1])
+        before = {(f['kind'], f['scene'], f['fact']) for f in checks.run(conn)}
+        pre = [('31-remove-setters', {'fact': 'has_oil'})]
+        new = [f for f in checks.run(conn, pre) if (f['kind'], f['scene'], f['fact']) not in before]
+        assert len(new) == 23
+        conn.autocommit = False
+        try:
+            conn.execute(graph.query_text('31-remove-setters'), {'fact': 'has_oil'})
+            for f in new:
+                if f['route']:
+                    assert playable(conn, f['route']), f
+            assert playable(conn, relit[:i])
+            assert not playable(conn, relit[:i + 1])
+        finally:
+            conn.rollback()
+            conn.autocommit = True
     finally:
         conn.close()

@@ -5,14 +5,18 @@ Links are not part of Twee itself (each story format reads them). We read the fo
 [[Target]], [[Label->Target]], [[Target<-Label]], [[Label|Target]].
 
 Facts, a stated subset only:
-- SugarCube: <<set $x to ...>> sets x; a link inside <<if $x>> ... <</if>> or <<elseif $x>> needs x.
-- Harlowe: (set: $x to ...) and (put: ... into $x) set x; a link inside the hook of (if: $x)[ ... ] or
-  (else-if: $x)[ ... ] needs x.
+- SugarCube: <<set $x to ...>> sets x. <<if>>, <<elseif>> and <<else>> are read in order: a branch needs its own
+  condition, and that every earlier branch of the same <<if>> was false. A link or a <<set>> inside a branch keeps
+  that condition, so a fact set inside <<if $a>> is set only for a reader who holds a.
+- Harlowe: (set: $x to ...) and (put: ... into $x) set x. (if:)[ ], (else-if:)[ ] and (else:)[ ] are read the same
+  way, when each hook follows the one before it.
 - A condition is read only when it is one or more variables joined by "and", each alone or "is true" / "== true".
+  "Earlier branch false" is read only when that earlier condition is one variable.
 - A variable printed in the prose ($x outside any macro) is a fact the scene assumes.
-Everything else is counted and reported, never dropped in silence: every other macro; a condition in another form
-(its links are read as always open); an else branch (read as always open, since "not x" is not modelled); a set
-to false, 0 or null (read as no change).
+Everything else is listed by name for the passage it sits in, never dropped in silence: every other macro; a
+condition in another form (its links are read as always open); a branch after a condition with "and" or an unread
+condition; a set to false, 0 or null (read as no change); a set or put in another form. A story with any of these is
+checked only in part, and the CLI and the page say so.
 """
 from __future__ import annotations
 
@@ -24,6 +28,7 @@ SKIP_TAGS = {'script', 'stylesheet'}
 SPECIAL = {'StoryTitle', 'StoryData'}
 READ_SUGAR = {'set', 'if', 'elseif', 'else', '/if', 'endif'}
 READ_HARLOWE = {'set', 'if', 'else-if', 'elseif', 'else', 'put'}
+
 _COND_PART = re.compile(r'^\$([A-Za-z_]\w*)(?:\s+is\s+true|\s*==\s*true)?$')
 _FALSE = re.compile(r'^\s*(false|0|null|undefined)\s*$')
 
@@ -33,6 +38,14 @@ class Choice:
     target: str
     text: str | None  # None when the link is written as [[Target]]
     needs: list[str] = field(default_factory=list)
+    blocks: list[str] = field(default_factory=list)  # facts the reader must NOT hold
+
+
+@dataclass
+class SetFact:
+    name: str
+    needs: list[str] = field(default_factory=list)
+    blocks: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -41,9 +54,10 @@ class Scene:
     tags: list[str]
     source: str
     choices: list[Choice] = field(default_factory=list)
-    sets: list[str] = field(default_factory=list)
+    sets: list[SetFact] = field(default_factory=list)
     assumes: list[str] = field(default_factory=list)
     words: int = 0
+    unread: dict[str, int] = field(default_factory=dict)
 
     @property
     def ending(self) -> bool:
@@ -134,83 +148,134 @@ def _count(unread: dict[str, int], name: str) -> None:
     unread[name] = unread.get(name, 0) + 1
 
 
-def _sets(args: str, pattern: str, unread: dict[str, int], label: str) -> list[str]:
+_SUGAR_SET = re.compile(r'^\s*\$([A-Za-z_]\w*)\s*(?:to\b|=(?!=))\s*(.+?)\s*$', re.S)
+_HARLOWE_SET = re.compile(r'^\s*\$([A-Za-z_]\w*)\s+to\b\s*(.+?)\s*$', re.S)
+_HARLOWE_PUT = re.compile(r'^\s*(.+?)\s+into\s+\$([A-Za-z_]\w*)\s*$', re.S)
+
+
+def _set_vars(args: str, pattern, label: str, unread: dict[str, int], put: bool = False) -> list[str]:
+    """The facts one set macro turns on. Every piece in another form is counted, never skipped in silence."""
     out = []
-    for var, value in re.findall(pattern, args):
-        if _FALSE.match(value.split(';')[0].split(',')[0]):
+    for piece in re.split(r'[,;]', args):
+        if not piece.strip():
+            continue
+        m = pattern.match(piece)
+        if not m:
+            _count(unread, label + ' in a form not read')
+            continue
+        value, var = (m.group(1), m.group(2)) if put else (m.group(2), m.group(1))
+        if _FALSE.match(value):
             _count(unread, label + ' to false (read as no change)')
         else:
             out.append(var)
     return out
 
 
+def _branch(chain: list, cond, label: str, unread: dict[str, int]) -> tuple[list[str], list[str]]:
+    """needs and blocks of one branch: its own condition, and every earlier branch of the chain false."""
+    blocks: list[str] = []
+    for p in chain:
+        if p is None:
+            continue  # that condition was not read, and is already counted
+        if len(p) == 1:
+            if p[0] not in blocks:
+                blocks.append(p[0])
+        elif len(p) > 1:
+            _count(unread, label + ' after a condition with "and" (read as if the earlier branch were false)')
+    return list(cond or []), blocks
+
+
 def read_scene(name: str, tags: list[str], source: str, unread: dict[str, int]) -> Scene:
     sc = Scene(name=name, tags=tags, source=source)
-    # Spans of text that need facts: (start, end, [facts])
-    spans: list[tuple[int, int, list[str]]] = []
+    mine: dict[str, int] = {}
+    # Spans of text with a condition: (start, end, needs, blocks)
+    spans: list[tuple[int, int, list[str], list[str]]] = []
+    sets_at: list[tuple[int, str]] = []
 
-    def cond_facts(args: str, label: str) -> list[str]:
+    def cond_facts(args: str, label: str):
         facts = read_condition(args)
         if facts is None:
-            _count(unread, label + ' condition not read (its links read as always open)')
-            return []
+            _count(mine, label + ' condition not read (its links read as always open)')
         return facts
 
-    # SugarCube <<if>> ... <<elseif>> ... <<else>> ... <</if>>: each branch is a span with its own needs.
-    stack: list[tuple[int, list[str]]] = []
+    # SugarCube <<if>> ... <<elseif>> ... <<else>> ... <</if>>, read in order.
+    stack: list[dict] = []
     for m in _SUGAR.finditer(source):
         mac, args = m.group(1).lower(), m.group(2)
         if mac == 'set':
-            sc.sets += _sets(args, r'\$([A-Za-z_]\w*)\s*(?:to\b|=)\s*([^;,>]*)', unread, '<<set>>')
+            sets_at += [(m.start(), v) for v in _set_vars(args, _SUGAR_SET, '<<set>>', mine)]
         elif mac == 'if':
-            stack.append((m.end(), cond_facts(args, '<<if>>')))
+            c = cond_facts(args, '<<if>>')
+            stack.append({'start': m.end(), 'needs': list(c or []), 'blocks': [], 'chain': [c]})
         elif mac in ('else', 'elseif') and stack:
-            start, facts = stack.pop()
-            spans.append((start, m.start(), facts))
-            if mac == 'elseif':
-                stack.append((m.end(), cond_facts(args, '<<elseif>>')))
-            else:
-                _count(unread, '<<else>> branch (read as always open)')
-                stack.append((m.end(), []))
+            fr = stack.pop()
+            spans.append((fr['start'], m.start(), fr['needs'], fr['blocks']))
+            c = cond_facts(args, '<<elseif>>') if mac == 'elseif' else []
+            needs, blocks = _branch(fr['chain'], c, '<<' + mac + '>>', mine)
+            stack.append({'start': m.end(), 'needs': needs, 'blocks': blocks, 'chain': fr['chain'] + [c]})
         elif mac in ('/if', 'endif') and stack:
-            start, facts = stack.pop()
-            spans.append((start, m.start(), facts))
+            fr = stack.pop()
+            spans.append((fr['start'], m.start(), fr['needs'], fr['blocks']))
         if mac not in READ_SUGAR:
-            _count(unread, mac)
+            _count(mine, mac)
+    for fr in stack:
+        spans.append((fr['start'], len(source), fr['needs'], fr['blocks']))
     # Harlowe (set:), (put:), (if:)[hook], (else-if:)[hook], (else:)[hook]
+    hooks: dict[int, list] = {}  # index of a conditional hook's closing ']' -> its chain
     for m in _HARLOWE.finditer(source):
         mac = m.group(1)
         close = source.find(')', m.end())
         args = source[m.end():close if close >= 0 else len(source)]
         if mac == 'set':
-            sc.sets += _sets(args, r'\$([A-Za-z_]\w*)\s*to\b\s*([^,)]*)', unread, '(set:)')
+            sets_at += [(m.start(), v) for v in _set_vars(args, _HARLOWE_SET, '(set:)', mine)]
         elif mac == 'put':
-            for value, var in re.findall(r'(.*?)\binto\s+\$([A-Za-z_]\w*)', args):
-                if _FALSE.match(value):
-                    _count(unread, '(put:) to false (read as no change)')
-                else:
-                    sc.sets.append(var)
+            sets_at += [(m.start(), v) for v in _set_vars(args, _HARLOWE_PUT, '(put:)', mine, put=True)]
         elif mac in ('if', 'else-if', 'elseif', 'else') and close >= 0:
             j = close + 1
             while j < len(source) and source[j] == ' ':
                 j += 1
             if j < len(source) and source[j] == '[' and not source.startswith('[[', j):
-                if mac == 'else':
-                    _count(unread, '(else:) branch (read as always open)')
-                    facts = []
+                end = _harlowe_close(source, j)
+                if mac == 'if':
+                    c = cond_facts(args, '(if:)')
+                    needs, blocks, chain = list(c or []), [], [c]
                 else:
-                    facts = cond_facts(args, '(' + mac + ':)')
-                spans.append((j, _harlowe_close(source, j), facts))
+                    c = cond_facts(args, '(' + mac + ':)') if mac != 'else' else []
+                    k = m.start() - 1
+                    while k >= 0 and source[k].isspace():
+                        k -= 1
+                    prev = hooks.get(k)
+                    if prev is None:
+                        _count(mine, '(' + mac + ':) not right after an (if:) hook (read as always open)')
+                        needs, blocks, chain = list(c or []), [], [c]
+                    else:
+                        needs, blocks = _branch(prev, c, '(' + mac + ':)', mine)
+                        chain = prev + [c]
+                hooks[end] = chain
+                spans.append((j, end, needs, blocks))
         if mac not in READ_HARLOWE:
-            _count(unread, '(' + mac + ':)')
+            _count(mine, '(' + mac + ':)')
+
+    def cond_at(pos: int) -> tuple[list[str], list[str]]:
+        needs: list[str] = []
+        blocks: list[str] = []
+        for a, b, n, bl in spans:
+            if a <= pos < b:
+                needs += [f for f in n if f not in needs]
+                blocks += [f for f in bl if f not in blocks]
+        return needs, blocks
+
     for m in _LINK.finditer(source):
         ch = parse_link(m.group(1))
-        needs: list[str] = []
-        for a, b, facts in spans:
-            if a <= m.start() < b:
-                needs += [f for f in facts if f not in needs]
-        ch.needs = needs
+        ch.needs, ch.blocks = cond_at(m.start())
         sc.choices.append(ch)
+    seen = set()
+    for pos, var in sets_at:
+        needs, blocks = cond_at(pos)
+        key = (var, tuple(needs), tuple(blocks))
+        if key not in seen:
+            seen.add(key)
+            sc.sets.append(SetFact(var, needs, blocks))
     # Prose: drop macros and links, then printed variables are assumed facts.
     prose = _SUGAR.sub(' ', source)
     prose = re.sub(r'\([a-z][a-z0-9-]*:[^)]*\)', ' ', prose)
@@ -218,8 +283,10 @@ def read_scene(name: str, tags: list[str], source: str, unread: dict[str, int]) 
     for v in _VAR.findall(prose_no_links):
         if v not in sc.assumes:
             sc.assumes.append(v)
-    sc.sets = list(dict.fromkeys(sc.sets))
     sc.words = len(re.findall(r"[A-Za-z0-9']+", _VAR.sub('', prose_no_links)))
+    sc.unread = mine
+    for k, v in mine.items():
+        unread[k] = unread.get(k, 0) + v
     return sc
 
 

@@ -1,0 +1,33 @@
+:: StoryTitle
+Else chain
+
+:: StoryData
+{"start":"Start"}
+
+:: Start
+<<set $a to true>>
+<<if $a>>[[First->One]]<<elseif $b>>[[Second->Two]]<<else>>[[Third->Three]]<</if>>
+(if: $a)[ [[Fourth->Four]] ](else:)[ [[Fifth->Five]] ]
+<<if $a and $b>>[[Sixth->Six]]<<else>>[[Seventh->Seven]]<</if>>
+<<set $c to 2, $d += 1>>
+
+:: One [ending]
+One.
+
+:: Two [ending]
+Two.
+
+:: Three [ending]
+Three.
+
+:: Four [ending]
+Four.
+
+:: Five [ending]
+Five.
+
+:: Six [ending]
+Six.
+
+:: Seven [ending]
+Seven.
