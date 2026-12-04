@@ -26,6 +26,7 @@ const cards = (page, sel = '#findings') => page.locator(`${sel} .card[data-kind]
 test('the page shows the same graph and the same loose ends as the store', async ({ page }) => {
   const errors = await open(page);
   await expect(page.locator('#counter')).toContainText(`${planted.findings.length} loose ends in ${planted.scenes} scenes`);
+  await expect(page.locator('#counter')).toHaveText(`${planted.findings.length} loose ends in ${planted.scenes} scenes92 of 1810 words sit in scenes no reader can reach`);
   await expect(page.locator('.scene-node')).toHaveCount(planted.scenes);
   expect(await cards(page)).toEqual(planted.findings);
   await expect(page.locator('#wasted')).toContainText('803 reader states');
