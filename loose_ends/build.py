@@ -28,6 +28,7 @@ def build(store: str, rl: str, seed: str) -> None:
             os.remove(os.path.join(web_q, f))
     for f in names:
         shutil.copyfile(os.path.join(graph.QUERIES, f), os.path.join(web_q, f))
-    json.dump(names, open(os.path.join(web_q, 'index.json'), 'w', encoding='utf-8'), indent=1)
+    with open(os.path.join(web_q, 'index.json'), 'w', encoding='utf-8', newline=chr(10)) as fh:
+        json.dump(names, fh, indent=1)
     print(f'wrote {rl} ({os.path.getsize(rl):,} bytes), {seed} ({len(nodes)} nodes, {len(rels)} relationships), '
           f'{len(names)} query files')

@@ -76,8 +76,12 @@ def test_queries_are_safe():
         for b in BANNED:
             assert not re.search(b, text, re.I), f'{f}: banned shape {b}'
         assert len(VARLEN.findall(text)) <= 1, f'{f}: two variable-length patterns'
-        if '*' in text and 'shortestPath' not in text:
-            assert 'DISTINCT' in text, f'{f}: a walk needs DISTINCT on its end node'
+        if VARLEN.search(text) and 'shortestPath' not in text:
+            # A filter right after a walk is pushed down into the walk by the planner (300 MB in 0.5 s, 3 Dec).
+            # So the clause after a walk must close the set first.
+            after = text[VARLEN.search(text).end():]
+            after = after[after.index(')') + 1:].lstrip()
+            assert re.match(r'WITH collect\(DISTINCT \w+\) AS \w+|WITH DISTINCT \w+ SET ', after), f'{f}: unsafe clause after the walk: {after[:40]}'
     # every file runs under the guard, under 2 s and 300 MB
     runner = os.path.join(ROOT, 'tools', 'time_queries.py')
     out = subprocess.run([VENV_PY, '-I', GUARD, '--mem-mb', '300', '--secs', '30', '--', VENV_PY, runner, NOTES],

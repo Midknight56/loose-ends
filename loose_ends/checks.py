@@ -1,6 +1,6 @@
 """The checks. Every statement lives in queries/; this file only runs them in order.
 
-The marks the checks write (:Reachable, :CanEnd, :BrokenLink) go into a transaction that is rolled back, so a
+The marks the trap check writes (:Reachable, :CanEnd) go into a transaction that is rolled back, so a
 check never changes the store it reads.
 """
 from __future__ import annotations
@@ -48,7 +48,7 @@ def route_without_setters(conn, fact: str, scene: str, pre=None):
 
 
 def mark(conn):
-    for name in ('10-mark-reachable', '11-mark-can-end', '12-mark-broken'):
+    for name in ('10-mark-reachable', '11-mark-can-end'):
         q(conn, name)
 
 
