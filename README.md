@@ -1,55 +1,18 @@
 # Loose Ends
 
+Loose Ends finds the scenes no reader can reach, the gates that shut a reader in, and lines that name someone they never met.
+
+**Try it in your browser:** https://midknight56.github.io/loose-ends/ (no install, no account, no key).
+
+## Use case
+
+![The story map with its loose ends marked, and one route into a fault lit in red](docs/pictures/02-route-lit.png)
+
 Loose Ends checks a branching story for scenes no reader can reach, choices that trap a reader, and lines that use a
 fact some readers never learned. The story is a Relate graph. The checks for traps, stuck visits, gates and facts,
 and every route it shows, follow only the choices a reader can take with the facts their route has set, as the
 importer reads them. The importer reads a stated subset of Twine (listed under "Your own story" and beside the
-page's "Open your story" button) and labels the check "partial" when a passage holds a form outside it.
-
-**Try it in your browser:** https://midknight56.github.io/loose-ends/ (no install, no account, no key). Press
-**Open your story** to check your own Twine story there; the file stays in your browser.
-
-![The story map with its loose ends marked, and one route into a fault lit in red](docs/pictures/02-route-lit.png)
-
-## Judging criteria at a glance
-
-**Creativity.** The story is unfolded inside Relate into reader states: one `(:State)` node for each scene plus the
-facts a reader holds there, and a `[:STEP]` wherever one or more choices take that reader to the next state. A trap,
-a visit from which no ending can be reached, a gate that shuts every way out, and a line that names someone the reader
-never met are then plain graph questions about those states. For each one a reader can reach, the proof is a
-`shortestPath` the reader can follow. The notes folder is the story and the database at once: add a choice to a note
-by hand and the next check sees it (a test does that).
-
-**Relate and connected context.** The same graph ships three ways: a folder of markdown notes (`store/harbour/`),
-one `.rl` file (`store/harbour.rl`) and a seed script for Relate's WebAssembly build in the browser. A test loads all
-three into Relate through the Python client and compares every node, property and relationship, every finding and
-every route. A fourth file, `store/harbour-play.rl`, holds the story plus its 803 reader states, so the 9 check files
-(`20` to `28`) and the route and question files run read only on it, through the `relate` CLI and through
-`relate serve --mcp`. The play walk (`60` to `64`) and the two "what if" edits (`31`, `32`) write; the CLI runs them
-in a transaction that it rolls back. The checks are Cypher files in [`queries/`](queries/). They use variable length
-walks, `MERGE`, `shortestPath`, transactions with rollback, constraints and a full text index.
-
-**Functionality and completeness.** On the demo story (73 scenes, 113 choices, 3 endings, 8 facts) the checks find
-exactly the 12 loose ends listed in `tests/planted.json`, and the repaired copy has 0. Both are asserted by tests.
-The CLI imports Twine stories (Twee 3), checks them, prints the shortest playable route into each loose end a reader
-can reach and to each ending a reader can reach, and answers "what if I cut this scene" and "what if no scene set
-this fact". The page does the same on the demo or on a story you open. When the importer meets a form outside its
-subset, the import lists the form, `check` names each passage with its forms and exits 3, `whatif` does the same,
-and the page labels the counter and the what if results "partial".
-
-**Usefulness.** A writer cannot read every route by hand. Choice of Games, a publisher of interactive novels, says
-"A player might read around 20% of those words on one playthrough"
-([We're Looking for Writers](https://choiceofgames.com/looking-for-writers/)). A scene no reader reaches is still
-written and edited. In the demo, 92 of 1,810 words sit in scenes no reader can reach. `python -m loose_ends check`
-exits 0 with no loose end, 1 with one, and 3 when the check is partial, so it can stop a writer's own build script.
-
-**Documentation and reproducibility.** The two blocks under "Setup and run" are complete: one for Bash, one for
-PowerShell. A test (`tests/test_readme.py`) clones this repo and runs both blocks line by line, with two changes: the
-clone line points at this folder, and trailing spaces are ignored when it compares the output. On Windows it runs
-both blocks; elsewhere only the Bash block. It then runs the "Your own story" block in Bash. It needs no key and no
-account.
-
-## Use case
+page's "Open your story" button) and labels the check "partial" when a passage holds a form outside it. Press **Open your story** on the page to check your own Twine story; the file stays in your browser.
 
 A writer of a branching story (Twine and the like) or of a game's dialogue wants to know, before a reader finds
 out: which scenes can no reader reach, where does a reader get stuck, which choices point at a scene that was never
@@ -74,14 +37,13 @@ fact never set has no route either: it is a finding about the whole story, not o
 
 ## How it uses Relate
 
-**Mode:** directory (a folder of markdown notes, the `markdown` codec) and single file (`store/harbour.rl`,
-`store/harbour-play.rl`). The page loads the same graph into an in-memory Relate store from `web/public/seed.cypher`.
+- Mode: directory. The story is a folder of markdown notes (`store/harbour/`, Relate's `markdown` codec).
+- Why this mode: a writer can read and edit the notes folder by hand, and it reads well on GitHub. Each scene is a note; its frontmatter holds its choices. A choice added to a note by hand is seen by the next check.
+- What the graph models: the table below.
 
-**Why this mode:** a writer can read and edit the notes folder by hand, and it reads well on GitHub. Each scene is a
-note; its frontmatter holds its choices. The `.rl` files are single files for the `relate` CLI and the MCP server.
-One command (`python -m loose_ends build`) makes both `.rl` files and the seed from the notes folder.
+One command, `python -m loose_ends build`, makes copies of the same graph from the notes folder: `store/harbour.rl` (one file, for the `relate` CLI), `store/harbour-play.rl` (the same graph plus its reader states, for the CLI and the MCP server) and `web/public/seed.cypher` (a script the page loads into Relate's WebAssembly build in memory).
 
-**What the graph models:**
+The graph:
 
 | Thing | Form |
 | --- | --- |
@@ -89,7 +51,7 @@ One command (`python -m loose_ends build`) makes both `.rl` files and the seed f
 | A choice | `(:Scene)-[:LEADS_TO {choice, needs, blocks}]->(:Scene)`: open when the reader holds every fact in `needs` and none in `blocks` |
 | A fact | `(:Fact {name})` |
 | A scene sets a fact | `(:Scene)-[:SETS {needs, blocks}]->(:Fact)` (`needs` and `blocks` only when the set sits inside a condition) |
-| A scene's text uses a fact | `(:Scene)-[:ASSUMES]->(:Fact)` |
+| A scene's text uses a fact | `(:Scene)-[:ASSUMES {needs, blocks}]->(:Fact)` (`needs` and `blocks` only when the line sits inside a condition) |
 | A reader state | `(:State {key, scene, facts, depth})-[:AT]->(:Scene)` |
 | One or more choices that take that reader to the next state | `(:State)-[:STEP]->(:State)` |
 
@@ -392,6 +354,44 @@ pip. A missing tool makes a test fail, never skip.
   and the key, two exits, the hall).
 
 More on the demo data: [docs/DATA.md](docs/DATA.md).
+
+## Judging criteria at a glance
+
+**Creativity.** The story is unfolded inside Relate into reader states: one `(:State)` node for each scene plus the
+facts a reader holds there, and a `[:STEP]` wherever one or more choices take that reader to the next state. A trap,
+a visit from which no ending can be reached, a gate that shuts every way out, and a line that names someone the reader
+never met are then plain graph questions about those states. For each one a reader can reach, the proof is a
+`shortestPath` the reader can follow. The notes folder is the story and the database at once: add a choice to a note
+by hand and the next check sees it (a test does that).
+
+**Relate and connected context.** The same graph ships three ways: a folder of markdown notes (`store/harbour/`),
+one `.rl` file (`store/harbour.rl`) and a seed script for Relate's WebAssembly build in the browser. A test loads all
+three into Relate through the Python client and compares every node, property and relationship, every finding and
+every route. A fourth file, `store/harbour-play.rl`, holds the story plus its 803 reader states, so the 9 check files
+(`20` to `28`) and the route and question files run read only on it, through the `relate` CLI and through
+`relate serve --mcp`. The play walk (`60` to `64`) and the two "what if" edits (`31`, `32`) write; the CLI runs them
+in a transaction that it rolls back. The checks are Cypher files in [`queries/`](queries/). They use variable length
+walks, `MERGE`, `shortestPath`, transactions with rollback, constraints and a full text index.
+
+**Functionality and completeness.** On the demo story (73 scenes, 113 choices, 3 endings, 8 facts) the checks find
+exactly the 12 loose ends listed in `tests/planted.json`, and the repaired copy has 0. Both are asserted by tests.
+The CLI imports Twine stories (Twee 3), checks them, prints the shortest playable route into each loose end a reader
+can reach and to each ending a reader can reach, and answers "what if I cut this scene" and "what if no scene set
+this fact". The page does the same on the demo or on a story you open. When the importer meets a form outside its
+subset, the import lists the form, `check` names each passage with its forms and exits 3, `whatif` does the same,
+and the page labels the counter and the what if results "partial".
+
+**Usefulness.** A writer cannot read every route by hand. Choice of Games, a publisher of interactive novels, says
+"A player might read around 20% of those words on one playthrough"
+([We're Looking for Writers](https://choiceofgames.com/looking-for-writers/)). A scene no reader reaches is still
+written and edited. In the demo, 92 of 1,810 words sit in scenes no reader can reach. `python -m loose_ends check`
+exits 0 with no loose end, 1 with one, and 3 when the check is partial, so it can stop a writer's own build script.
+
+**Documentation and reproducibility.** The two blocks under "Setup and run" are complete: one for Bash, one for
+PowerShell. A test (`tests/test_readme.py`) clones this repo and runs both blocks line by line, with two changes: the
+clone line points at this folder, and trailing spaces are ignored when it compares the output. On Windows it runs
+both blocks; elsewhere only the Bash block. It then runs the "Your own story" block in Bash. It needs no key and no
+account.
 
 ## What it does not do
 
