@@ -1,0 +1,8 @@
+.venv/
+.probe/
+.worker/
+__pycache__/
+*.pyc
+node_modules/
+web/dist/
+.env
