@@ -1,17 +1,18 @@
 # Video plan (at most 2:00, no voice, captions only)
 
-Record once, when the code is done, from the live try-it page (or `node web/serve.mjs 4173`), 1920x1080, browser
-window only. Music: none, or a licence clean track the lead picks. The captions are in `captions.srt`, word for word.
+Recorded headless from the page served from `web/public` (`node web/serve.mjs`), 1920x1080. No sound. The captions
+are in `captions.srt`, word for word, burned into the picture.
 
 | Time | Shot | What is on screen |
 | --- | --- | --- |
-| 0:00 to 0:08 | The page opens | The map with its marks, the counter "10 loose ends in 73 scenes" |
-| 0:08 to 0:20 | Click "Show the route" on `fog-3` | The red route lights from Dock into the fog loop |
-| 0:20 to 0:34 | Read from here: Take the cliff path, Climb the cliff path, Follow the edge into the fog | The warning "From here, no way on leads to any ending" |
-| 0:34 to 0:48 | Card "Fact assumed, but a route skips it", Show the route | The route to Gallery lights; then Read it shows `$keeper_name` in red |
-| 0:48 to 0:58 | Card "Gate can lock the reader in", Show the query | The Cypher files open under the card |
-| 0:58 to 1:12 | What if: cut `lighthouse-door` | "23 new loose ends", dashed marks on the map |
-| 1:12 to 1:26 | Ask the graph: "Which scenes can no reader reach?", then search "lamp oil" | Rows from Relate in the browser |
-| 1:26 to 1:42 | Terminal: `python -m loose_ends check`, then `relate query -d store/harbour.rl --read-only --mode table < queries/20-unreachable.cypher` | The same 10 loose ends; the same 2 scenes from the `relate` binary |
-| 1:42 to 1:52 | GitHub: `store/harbour/Scene/ferry-office.md` | A scene as a note, its choices as links |
-| 1:52 to 2:00 | The page again, Fit | The whole map; end card with the repo link |
+| 0:00 to 0:10 | The page opens | The map with its marks, the counter "12 loose ends in 73 scenes" |
+| 0:10 to 0:18 | Show the route on `fog-3` | The route lights from Dock into the fog loop |
+| 0:18 to 0:30 | Read it on the boathouse gate | The reader replays dock, slipway, boathouse; the only choice is shut |
+| 0:30 to 0:40 | Read it on the gallery | The reader replays 9 scenes; `$keeper_name` is red |
+| 0:40 to 0:48 | A click on Cottage in the map | "Preview of cottage. This is not a step on your route." |
+| 0:48 to 0:56 | Show the query on the ferry card | The Cypher file under the card |
+| 0:56 to 1:08 | What if: cut `lighthouse-door` | "21 new loose ends", dashed marks on the map |
+| 1:08 to 1:24 | Open your story: `tests/fixtures/two-exits.twee` | The import note, a 5 scene map, one gate lock at Room |
+| 1:24 to 1:40 | Terminal: `python -m loose_ends check`, then `relate query -d store/harbour-play.rl --read-only --mode table < queries/26-gates.cypher` | The same 12 loose ends; the boathouse gate from the `relate` binary |
+| 1:40 to 1:50 | `store/harbour/Scene/ferry-office.md` | A scene as a note, its choices as links |
+| 1:50 to 2:00 | The page again, Fit | The whole map; end card with the repo link |
