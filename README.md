@@ -181,7 +181,7 @@ Trap: no way to any ending                     fog-3           A reader can get 
 Dead stop: no choice, not an ending            old-pier        No choice here, and it is not an ending: the reader is stuck.                                                   dock > cliff-foot > old-pier
 Broken link: scene never written               fishmonger      Chosen from market, but this scene was never written.                                                           dock > market > fishmonger
 Fact needed but never set                      $has_permit     Used at ferry-office, but no scene sets it.
-Fact used, but a reader can arrive without it  gallery         The text uses $keeper_name, but a reader can arrive here without passing cottage, the only scene that sets it.  dock > cliff-foot > cliff-path > cliff-top > lighthouse-door > lighthouse-hall > stairs > landing > gallery
+Fact used, but a reader can arrive without it  gallery         A line this reader sees uses $keeper_name, but the reader arrives without it. Set at: cottage.                  dock > cliff-foot > cliff-path > cliff-top > lighthouse-door > lighthouse-hall > stairs > landing > gallery
 Gate locks the reader in                       boathouse       A reader can arrive here and find every choice shut: each one needs $has_oar, which this reader does not hold.  dock > slipway > boathouse
 exit code 1
 0 loose ends in 73 scenes
