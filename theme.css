@@ -21,6 +21,7 @@
   --focus: #e0a100;
   /* finding colours (each also has its own icon) */
   --k-unreachable: #5f6f82;
+  --k-locked_out: #6b4c9a;
   --k-trap: #c0392b;
   --k-dead_stop: #d35400;
   --k-broken_link: #8a5a2b;
@@ -50,6 +51,7 @@
   --start: #4fb3c8;
   --focus: #ffd27a;
   --k-unreachable: #8796a8;
+  --k-locked_out: #b197fc;
   --k-trap: #ff6b6b;
   --k-dead_stop: #ff9f43;
   --k-broken_link: #d9a066;
@@ -77,6 +79,7 @@
   --start: #0b7285;
   --focus: #fab005;
   --k-unreachable: #6c7a89;
+  --k-locked_out: #7048a8;
   --k-trap: #c92a2a;
   --k-dead_stop: #e8590c;
   --k-broken_link: #8d6e63;

@@ -1,0 +1,2 @@
+// Which written scenes do links lead to from the start, but no reader can ever enter, because every way in needs a fact they cannot hold by then? (run the play walk first)
+MATCH (s:Scene {start: true})-[:LEADS_TO*0..]->(x:Scene) WITH collect(DISTINCT x) AS seen UNWIND seen AS x WITH x WHERE x.body IS NOT NULL AND NOT (x)<-[:AT]-(:State) OPTIONAL MATCH (a:Scene)-[r:LEADS_TO]->(x) WHERE (a)<-[:AT]-(:State) RETURN x.name AS scene, reduce(m = [], n IN collect(coalesce(r.needs, [])) | m + [f IN n WHERE NOT f IN m]) AS needs ORDER BY scene;

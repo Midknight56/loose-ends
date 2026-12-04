@@ -106,6 +106,15 @@ button.quiet { background: var(--panel-2); color: var(--ink); border: 1px solid 
 .choices button:disabled { opacity: 0.55; cursor: not-allowed; }
 .choices .need { font-size: 12px; color: var(--muted); margin-left: 6px; }
 .trail { font-size: 13px; color: var(--muted); }
+.readmode { font: 600 14px/1.4 var(--font-ui); color: var(--k-locked_out); margin: 0; min-height: 0; }
+.readmode:empty { display: none; }
+.preview-choice { padding: 8px 12px; border: 1px dashed var(--line); border-radius: var(--radius); font-size: 15px; }
+.scene .acts { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.maptools .open { background: var(--accent); color: var(--accent-ink); border: 0; }
+.importnote { border: 1px solid var(--line); border-left: 6px solid var(--k-locked_out); border-radius: var(--radius); padding: 8px 12px; margin-bottom: 12px; background: var(--node); font-size: 14px; }
+.importnote p { margin: 4px 0; }
+.importnote .warn { font-weight: 600; color: var(--k-trap); }
+.importnote .unread { margin: 4px 0; padding-left: 20px; font-family: var(--mono); font-size: 13px; }
 
 /* what if and ask */
 .field { display: grid; gap: 4px; margin: 12px 0 6px; font-weight: 600; font-size: 14px; }

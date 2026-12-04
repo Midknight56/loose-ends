@@ -1,2 +1,2 @@
-// What is the shortest route from the start to a scene? (parameter $scene)
-MATCH (s:Scene {start: true}) MATCH (t:Scene {name: $scene}) MATCH p = shortestPath((s)-[:LEADS_TO*]->(t)) RETURN [n IN nodes(p) | n.name] AS route, reduce(w = 0, n IN nodes(p) | w + coalesce(n.words, 0)) AS words;
+// What is the shortest route a reader can really take to a scene, with every choice open to them on the way? (parameter $scene; run the play walk first)
+MATCH (s:State {first: true}) MATCH (t:Scene {name: $scene})<-[:AT]-(x:State) WITH s, t, min(x.depth) AS d MATCH (t)<-[:AT]-(y:State {depth: d}) WITH s, min(y.key) AS key MATCH (y:State {key: key}) MATCH p = shortestPath((s)-[:STEP*0..]->(y)) RETURN [n IN nodes(p) | n.scene] AS route, reduce(w = 0, n IN nodes(p) | w + n.words) AS words, y.facts AS facts;

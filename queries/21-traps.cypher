@@ -1,2 +1,2 @@
-// Which scenes can a reader reach, but never get from them to any ending? (run 10 and 11 first: they mark the scenes)
-MATCH (x:Reachable) WHERE NOT x:CanEnd AND x.body IS NOT NULL AND (x)-[:LEADS_TO]->() RETURN x.name AS scene ORDER BY scene;
+// Which scenes can a reader reach, but on every visit no choice they can take leads on to any ending? (run the play walk and 63, 64 first)
+MATCH (sc:Scene)<-[:AT]-(x:State) WHERE sc.body IS NOT NULL AND (sc)-[:LEADS_TO]->() WITH sc, x, CASE WHEN x:CanFinish THEN 1 ELSE 0 END AS ok, CASE WHEN (x)-[:STEP]->() THEN 1 ELSE 0 END AS moves WITH sc, sum(ok) AS ok, sum(moves) AS moves WHERE ok = 0 AND moves > 0 RETURN sc.name AS scene ORDER BY scene;
