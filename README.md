@@ -20,7 +20,7 @@ search. Judges can run them with the `relate` binary alone (see Setup and run).
 the 10 planted faults and nothing else, and the repaired copy has 0. That is asserted by a test. The CLI imports
 Twine stories (Twee 3), checks, prints proof routes, answers "what if I cut this scene", and builds the `.rl` file
 and the browser seed. The page shows the map, the faults, the route into each one, a reader that can walk into a
-trap, the same what if, and a Cypher box. 13 Python tests and 6 browser tests pass.
+trap, the same what if, and a Cypher box. 12 Python tests and 6 browser tests pass.
 
 **Usefulness.** A writer of branching stories cannot read every route by hand. One publisher of interactive novels
 says a player "might read around 20% of those words on one playthrough"
