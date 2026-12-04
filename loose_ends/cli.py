@@ -24,8 +24,9 @@ def _route_text(r):
 def cmd_import(a):
     st = twee.parse(open(a.story, encoding='utf-8').read())
     rows = graph.create_notes_store(a.to, st)
-    print(f'{st.title}: {len(rows["scenes"])} scenes, {len(rows["links"]) + len(rows["bare"])} choices, '
-          f'{len(rows["facts"])} facts, start "{st.start}"')
+    n = lambda k, w: f'{k} {w}' + ('' if k == 1 else 's')
+    print(f'{st.title}: {n(len(rows["scenes"]), "scene")}, {n(len(rows["links"]) + len(rows["bare"]), "choice")}, '
+          f'{n(len(rows["facts"]), "fact")}, start "{st.start}"')
     if rows['missing']:
         print(f'{len(rows["missing"])} choice target(s) were never written: {", ".join(rows["missing"])}')
     if st.unread_macros:
