@@ -1,2 +1,2 @@
-// Which facts does the shortest route to this scene set, in order? (parameter $scene)
-MATCH (s:Scene {start: true}) MATCH (t:Scene {name: $scene}) MATCH p = shortestPath((s)-[:LEADS_TO*]->(t)) UNWIND nodes(p) AS n MATCH (n)-[:SETS]->(f:Fact) RETURN n.name AS scene, f.name AS fact;
+// On the shortest route a reader can really take to this scene, which facts do they hold when they arrive? (parameter $scene; run the play walk first)
+MATCH (t:Scene {name: $scene})<-[:AT]-(x:State) WITH t, min(x.depth) AS d MATCH (t)<-[:AT]-(y:State {depth: d}) WITH min(y.key) AS key MATCH (y:State {key: key}) UNWIND y.facts AS fact RETURN fact ORDER BY fact;

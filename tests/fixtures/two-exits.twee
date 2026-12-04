@@ -1,0 +1,27 @@
+:: StoryTitle
+Two keys
+
+:: StoryData
+{"start": "Start"}
+
+:: Start
+A road splits.
+[[Go straight to the room->Room]]
+[[Visit the smith->Smith]]
+[[Visit the baker->Baker]]
+
+:: Smith
+<<set $iron to true>>The smith gives you an iron key.
+[[Go to the room->Room]]
+
+:: Baker
+<<set $bread to true>>The baker gives you bread.
+[[Go to the room->Room]]
+
+:: Room
+A door needs iron, a hatch needs bread.
+<<if $iron>>[[Open the door->Out]]<</if>>
+<<if $bread>>[[Feed the guard->Out]]<</if>>
+
+:: Out [ending]
+You are out.

@@ -1,2 +1,2 @@
-// Which scenes assume a fact in their text, and which scenes set that fact?
-MATCH (t:Scene)-[:ASSUMES]->(f:Fact) OPTIONAL MATCH (s:Scene)-[:SETS]->(f) RETURN t.name AS scene, f.name AS fact, collect(s.name) AS set_by ORDER BY scene, fact;
+// Which scenes print a fact in their text that some reader arrives without? Gives the earliest such visit. (run the play walk first)
+MATCH (t:Scene)-[:ASSUMES]->(f:Fact) WHERE ()-[:SETS]->(f) MATCH (t)<-[:AT]-(x:State) WHERE NOT f.name IN x.facts WITH t, f, min(x.depth) AS d MATCH (t)<-[:AT]-(y:State {depth: d}) WHERE NOT f.name IN y.facts WITH t, f, min(y.key) AS state OPTIONAL MATCH (s:Scene)-[:SETS]->(f) RETURN t.name AS scene, f.name AS fact, state, collect(s.name) AS set_by ORDER BY scene, fact;

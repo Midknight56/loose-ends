@@ -45,21 +45,29 @@ def test_clean_copy_is_clean():
     conn.close()
 
 
-def _counts(path):
+def _everything(path):
+    """Every node with every property, every relationship with its ends and properties, and every finding with its
+    route: the whole graph and the whole result, not only counts."""
     conn = graph.load_memory(path)
     try:
-        nodes = conn.execute('MATCH (n) RETURN labels(n)[0] AS l, count(*) AS n ORDER BY l').fetchall()
-        rels = conn.execute('MATCH ()-[r]->() RETURN type(r) AS t, count(*) AS n ORDER BY t').fetchall()
-        return nodes, rels
+        nodes, rels = graph.export(conn)
+        nodes = sorted(json.dumps(n, sort_keys=True) for n in nodes)
+        rels = sorted(json.dumps(r, sort_keys=True) for r in rels)
+        return nodes, rels, checks.run(conn), checks.routes_to_endings(conn)
     finally:
         conn.close()
 
 
 def test_three_stores_agree():
-    base = (_counts(NOTES), checks.summary(findings(NOTES)))
-    assert base[1], 'the demo store must have findings'
+    base = _everything(NOTES)
+    assert base[2], 'the demo store must have findings'
+    assert len(base[0]) > 80 and len(base[1]) > 120
     for other in (RL, SEED):
-        assert (_counts(other), checks.summary(findings(other))) == base, other
+        got = _everything(other)
+        assert got[0] == base[0], f'{other}: nodes differ'
+        assert got[1] == base[1], f'{other}: relationships differ'
+        assert got[2] == base[2], f'{other}: findings or routes differ'
+        assert got[3] == base[3], f'{other}: routes to endings differ'
 
 
 BANNED = [r'\bALL\s+SHORTEST\b', r'\bSHORTEST\s+\d', r'\(\s*\(\s*\)\s*-\[[^\]]*\]->\s*\([^)]*\bWHERE\b', r'\bnodes\(p\)\s*WHERE']
@@ -76,6 +84,9 @@ def test_queries_are_safe():
         for b in BANNED:
             assert not re.search(b, text, re.I), f'{f}: banned shape {b}'
         assert len(VARLEN.findall(text)) <= 1, f'{f}: two variable-length patterns'
+        # A long walk over the reader states lists paths: 1,624 MB in 1.6 s on 803 states (4 Dec). Only shortestPath.
+        if re.search(r':STEP\*', text):
+            assert 'shortestPath' in text, f'{f}: a walk over states outside shortestPath'
         if VARLEN.search(text) and 'shortestPath' not in text:
             # A filter right after a walk is pushed down into the walk by the planner (300 MB in 0.5 s, 3 Dec).
             # So the clause after a walk must close the set first.
@@ -114,9 +125,10 @@ def test_whatif_leaves_no_trace():
     before = _store_hash(conn)
     cut = checks.run(conn, pre=[('32-cut-scene', {'scene': 'lighthouse-door'})])
     assert len(cut) > len(PLANTED['findings'])  # the what-if really changed something inside the transaction
-    checks.without_fact(conn, 'has_oil')
+    checks.run(conn, pre=[('31-remove-setters', {'fact': 'has_oil'})])
     assert _store_hash(conn) == before
-    assert 'Reachable' not in json.dumps(graph.export(conn)[0])  # no mark survived the rollback
+    dump = json.dumps(graph.export(conn))
+    assert 'State' not in dump and 'CanFinish' not in dump  # no state or mark survived the rollback
     conn.close()
     assert _files_hash(NOTES) == files_before
 
@@ -158,7 +170,7 @@ def test_route_is_a_real_route():
         links = {(r['a'], r['b']) for r in conn.execute('MATCH (a)-[:LEADS_TO]->(b) RETURN a.name AS a, b.name AS b').fetchall()}
         start = conn.execute('MATCH (s:Scene {start: true}) RETURN s.name AS s').fetchall()[0]['s']
         routes = [f['route'] for f in checks.run(conn) if f['route']]
-        routes += [r['route'] for r in conn.execute(graph.query_text('40-routes-to-endings')).fetchall()]
+        routes += [r['route'] for r in checks.routes_to_endings(conn)]
     finally:
         conn.close()
     assert len(routes) >= 10

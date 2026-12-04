@@ -1,6 +1,4 @@
 [
- "10-mark-reachable.cypher",
- "11-mark-can-end.cypher",
  "20-unreachable.cypher",
  "21-traps.cypher",
  "22-dead-stops.cypher",
@@ -8,17 +6,24 @@
  "24-facts-never-set.cypher",
  "25-assumed-facts.cypher",
  "26-gates.cypher",
+ "27-locked-out.cypher",
  "30-route.cypher",
  "31-remove-setters.cypher",
  "32-cut-scene.cypher",
- "33-uses-fact.cypher",
  "34-leads-into.cypher",
  "35-facts-on-route.cypher",
  "36-fact-setters.cypher",
+ "37-route-to-state.cypher",
+ "38-arrive-without.cypher",
  "40-routes-to-endings.cypher",
  "41-counts.cypher",
  "42-search.cypher",
  "50-map-scenes.cypher",
  "51-map-choices.cypher",
- "52-scene.cypher"
+ "52-scene.cypher",
+ "60-play-start.cypher",
+ "61-play-step.cypher",
+ "62-play-advance.cypher",
+ "63-play-mark-can-end.cypher",
+ "64-play-spread-can-end.cypher"
 ]

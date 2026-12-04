@@ -58,18 +58,20 @@ def cmd_check(a):
 
 
 def cmd_route(a):
+    """The shortest route a reader can really take: every choice on it is open to them at that point."""
     conn = graph.load_memory(a.store)
     try:
         if a.scene:
-            rows = conn.execute(graph.query_text('30-route'), {'scene': a.scene}).fetchall()
-            if not rows:
-                print(f'no route from the start to {a.scene}')
+            r = checks.route_to(conn, a.scene)
+            if not r:
+                print(f'no reader can reach {a.scene}')
                 return 1
-            print(f'{_route_text(rows[0]["route"])}  ({rows[0]["words"]} words)')
+            held = ', '.join('$' + f for f in r['facts']) or 'none'
+            print(f'{_route_text(r["route"])}  ({r["words"]} words; facts held on arrival: {held})')
         else:
-            rows = conn.execute(graph.query_text('40-routes-to-endings')).fetchall()
+            rows = checks.routes_to_endings(conn)
             print(_table([[r['ending'], r['scenes'], r['words'], _route_text(r['route'])] for r in rows],
-                         ['ending', 'scenes', 'words', 'shortest route']))
+                         ['ending', 'scenes', 'words', 'shortest playable route']))
     finally:
         conn.close()
     return 0
@@ -77,33 +79,29 @@ def cmd_route(a):
 
 def cmd_whatif(a):
     if a.what == 'cut':
-        before = {(f['kind'], f['scene'], f['fact']) for f in _findings(a.store)}
-        after = _findings(a.store, pre=[('32-cut-scene', {'scene': a.name})])
-        new = [f for f in after if (f['kind'], f['scene'], f['fact']) not in before]
-        print(f'if "{a.name}" is cut: {len(new)} new loose ends (the store is not changed)')
-        if new:
-            print(_table([[checks.LABEL[f['kind']], f['scene'] or '$' + f['fact'], _route_text(f['route'])] for f in new],
-                         ['finding', 'scene or fact', 'proof route']))
-        return 1 if new else 0
-    conn = graph.load_memory(a.store)
-    try:
-        rows = checks.without_fact(conn, a.name)
-    finally:
-        conn.close()
-    print(f'if no scene set ${a.name}: {sum(1 for r in rows if r["route"])} scene(s) that use it can still be reached')
-    if rows:
-        print(_table([[r['scene'], _route_text(r['route']) or '(cannot be reached)'] for r in rows], ['scene', 'route']))
-    return 0
+        pre, what = [('32-cut-scene', {'scene': a.name})], f'if "{a.name}" is cut'
+    else:
+        pre, what = [('31-remove-setters', {'fact': a.name})], f'if no scene set ${a.name}'
+    before = {(f['kind'], f['scene'], f['fact']) for f in _findings(a.store)}
+    after = _findings(a.store, pre=pre)
+    new = [f for f in after if (f['kind'], f['scene'], f['fact']) not in before]
+    print(f'{what}: {len(new)} new loose end{"" if len(new) == 1 else "s"} (the store is not changed)')
+    if new:
+        print(_table([[checks.LABEL[f['kind']], f['scene'] or '$' + f['fact'], _route_text(f['route'])] for f in new],
+                     ['finding', 'scene or fact', 'proof route']))
+    return 1 if new else 0
 
 
 def cmd_ask(a):
-    """Run one file from queries/ and print its rows."""
+    """Run one file from queries/ and print its rows. The play walk runs first, so the play queries work too."""
     conn = graph.load_memory(a.store)
     try:
-        checks.mark(conn)
         params = dict(p.split('=', 1) for p in a.param)
         print(graph.question_of(a.query))
+        conn.autocommit = False
+        checks.play(conn)
         rows = conn.execute(graph.query_text(a.query), params).fetchall()
+        conn.rollback()
         print(json.dumps(rows, indent=1))
     finally:
         conn.close()
@@ -112,7 +110,7 @@ def cmd_ask(a):
 
 def cmd_build(a):
     from .build import build
-    build(a.store, a.rl, a.seed)
+    build(a.store, a.rl, a.seed, a.play)
     return 0
 
 
@@ -128,11 +126,11 @@ def main(argv=None) -> int:
     s.add_argument('store', nargs='?', default=DEFAULT)
     s.add_argument('--json', action='store_true')
     s.set_defaults(fn=cmd_check)
-    s = sub.add_parser('route', help='shortest route to each ending, or to one scene')
+    s = sub.add_parser('route', help='shortest playable route to each ending, or to one scene')
     s.add_argument('scene', nargs='?')
     s.add_argument('--store', default=DEFAULT)
     s.set_defaults(fn=cmd_route)
-    s = sub.add_parser('whatif', help='cut a scene, or remove a fact, and see what breaks (the store is not changed)')
+    s = sub.add_parser('whatif', help='cut a scene, or stop every scene from setting a fact, and see what breaks (the store is not changed)')
     s.add_argument('what', choices=['cut', 'without-fact'])
     s.add_argument('name')
     s.add_argument('--store', default=DEFAULT)
@@ -142,10 +140,11 @@ def main(argv=None) -> int:
     s.add_argument('--param', action='append', default=[], help='name=value')
     s.add_argument('--store', default=DEFAULT)
     s.set_defaults(fn=cmd_ask)
-    s = sub.add_parser('build', help='write the .rl file and the browser seed from the notes folder')
+    s = sub.add_parser('build', help='write the .rl files and the browser seed from the notes folder')
     s.add_argument('--store', default=DEFAULT)
     s.add_argument('--rl', default=os.path.join(graph.ROOT, 'store', 'harbour.rl'))
     s.add_argument('--seed', default=os.path.join(graph.ROOT, 'web', 'public', 'seed.cypher'))
+    s.add_argument('--play', default=os.path.join(graph.ROOT, 'store', 'harbour-play.rl'))
     s.set_defaults(fn=cmd_build)
     a = p.parse_args(argv)
     return a.fn(a)

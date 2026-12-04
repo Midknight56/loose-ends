@@ -1,0 +1,2 @@
+// Start the play walk: the reader stands at the first scene and holds the facts it sets. (parameter $all: every fact name, sorted; run inside a transaction or on a copy)
+MATCH (s:Scene {start: true}) OPTIONAL MATCH (s)-[:SETS]->(f:Fact) WITH s, collect(f.name) AS fs WITH s, [x IN $all WHERE x IN fs] AS held CREATE (n:State {key: s.name + '|' + reduce(k = '', x IN held | k + x + ','), scene: s.name, facts: held, depth: 0, words: coalesce(s.words, 0), first: true, open: true, fresh: false, ending: coalesce(s.ending, false)}) CREATE (n)-[:AT]->(s) RETURN count(n) AS states;

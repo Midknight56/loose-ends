@@ -1,2 +1,2 @@
-// What is the shortest route to each ending, and how many words does a reader read on it?
-MATCH (s:Scene {start: true}) MATCH (e:Scene {ending: true}) MATCH p = shortestPath((s)-[:LEADS_TO*]->(e)) RETURN e.name AS ending, size(nodes(p)) AS scenes, reduce(w = 0, n IN nodes(p) | w + coalesce(n.words, 0)) AS words, [n IN nodes(p) | n.name] AS route ORDER BY ending;
+// What is the shortest route a reader can really take to each ending, and how many words do they read on it? (run the play walk first)
+MATCH (s:State {first: true}) MATCH (e:Scene {ending: true})<-[:AT]-(x:State) WITH s, e, min(x.depth) AS d MATCH (e)<-[:AT]-(y:State {depth: d}) WITH s, e, min(y.key) AS key MATCH (y:State {key: key}) MATCH p = shortestPath((s)-[:STEP*0..]->(y)) RETURN e.name AS ending, size(nodes(p)) AS scenes, reduce(w = 0, n IN nodes(p) | w + n.words) AS words, [n IN nodes(p) | n.scene] AS route ORDER BY ending;

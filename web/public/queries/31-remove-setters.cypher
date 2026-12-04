@@ -1,2 +1,2 @@
-// What if no scene set this fact? Remove every scene that sets it (run inside a transaction, then roll back). (parameter $fact)
-MATCH (x:Scene)-[:SETS]->(:Fact {name: $fact}) DETACH DELETE x;
+// What if no scene set this fact? Remove only the links that set it; every scene and choice stays (run inside a transaction or on a copy). (parameter $fact)
+MATCH (:Scene)-[r:SETS]->(:Fact {name: $fact}) DELETE r;

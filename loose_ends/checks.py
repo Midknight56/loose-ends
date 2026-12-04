@@ -1,31 +1,62 @@
 """The checks. Every statement lives in queries/; this file only runs them in order.
 
-The marks the trap check writes (:Reachable, :CanEnd) go into a transaction that is rolled back, so a
-check never changes the store it reads.
+First the play walk unfolds the story into reader states: (:State) nodes, each a scene plus the facts the reader
+holds when they stand there, joined by [:STEP] for every choice that is open to that reader. Every check and every
+route then reads those states, so a route never takes a choice whose needs the reader does not hold.
+
+The states are written inside a transaction that is rolled back (or into a throwaway copy), so a check never
+changes the store it reads.
 """
 from __future__ import annotations
 
 from .graph import query_text
 
-KINDS = ['unreachable', 'trap', 'dead_stop', 'broken_link', 'fact_never_set', 'fact_skipped', 'gate_lock']
+KINDS = ['unreachable', 'locked_out', 'trap', 'dead_stop', 'broken_link', 'fact_never_set', 'fact_skipped', 'gate_lock']
 LABEL = {
     'unreachable': 'Unreachable scene',
+    'locked_out': 'Locked out: no reader can enter',
     'trap': 'Trap: no way to any ending',
     'dead_stop': 'Dead stop: no choice, not an ending',
     'broken_link': 'Broken link: scene never written',
     'fact_never_set': 'Fact needed but never set',
-    'fact_skipped': 'Fact assumed, but a route skips it',
-    'gate_lock': 'Gate can lock the reader in',
+    'fact_skipped': 'Fact used, but a reader can arrive without it',
+    'gate_lock': 'Gate locks the reader in',
 }
+# The walk stops here and says so, rather than run on: a story with many facts can have very many states.
+MAX_STATES = 50_000
+MAX_STEPS = 2_000
+
+
+class TooBig(Exception):
+    pass
 
 
 def q(conn, name, params=None):
     return conn.execute(query_text(name), params or {}).fetchall()
 
 
-def route(conn, scene: str):
-    rows = q(conn, '30-route', {'scene': scene})
-    return rows[0]['route'] if rows else None
+def all_facts(conn) -> list[str]:
+    return sorted(r['name'] for r in conn.execute('MATCH (f:Fact) RETURN f.name AS name').fetchall())
+
+
+def play(conn) -> int:
+    """Unfold the story into reader states. Returns the number of states. Call inside a transaction."""
+    facts = {'all': all_facts(conn)}
+    if not q(conn, '60-play-start', facts)[0]['states']:
+        return 0
+    for _ in range(MAX_STEPS):
+        q(conn, '61-play-step', facts)
+        if q(conn, '62-play-advance')[0]['open'] == 0:
+            break
+        n = conn.execute('MATCH (s:State) RETURN count(s) AS n').fetchall()[0]['n']
+        if n > MAX_STATES:
+            raise TooBig(f'more than {MAX_STATES:,} reader states: the walk stopped')
+    else:
+        raise TooBig(f'more than {MAX_STEPS:,} steps: the walk stopped')
+    q(conn, '63-play-mark-can-end')
+    while q(conn, '64-play-spread-can-end')[0]['marked']:
+        pass
+    return conn.execute('MATCH (s:State) RETURN count(s) AS n').fetchall()[0]['n']
 
 
 def _in_tx(conn, fn, pre=None):
@@ -39,56 +70,49 @@ def _in_tx(conn, fn, pre=None):
         conn.autocommit = True
 
 
-def route_without_setters(conn, fact: str, scene: str, pre=None):
-    """What if no scene set this fact: is there still a route to the scene? (transaction, then roll back)"""
-    def go():
-        q(conn, '31-remove-setters', {'fact': fact})
-        return route(conn, scene)
-    return _in_tx(conn, go, pre)
+def _route(conn, name, params):
+    rows = q(conn, name, params)
+    return rows[0]['route'] if rows else None
 
 
-def mark(conn):
-    for name in ('10-mark-reachable', '11-mark-can-end'):
-        q(conn, name)
+def route(conn, scene: str):
+    """Shortest playable route to a scene. Call after play()."""
+    return _route(conn, '30-route', {'scene': scene})
 
 
-def run(conn, pre=None) -> list[dict]:
-    """All findings, in a fixed order. `pre` is a list of (query, params) run first in every transaction: a what-if."""
-    def base():
-        mark(conn)
-        out = []
-        for r in q(conn, '20-unreachable'):
-            out.append({'kind': 'unreachable', 'scene': r['scene'], 'fact': None, 'route': None})
-        for kind, name in (('trap', '21-traps'), ('dead_stop', '22-dead-stops')):
-            for r in q(conn, name):
-                out.append({'kind': kind, 'scene': r['scene'], 'fact': None, 'route': route(conn, r['scene'])})
-        for r in q(conn, '23-broken-links'):
-            out.append({'kind': 'broken_link', 'scene': r['scene'], 'fact': None, 'route': route(conn, r['scene']),
-                        'from': sorted(r['from'])})
-        for r in q(conn, '24-facts-never-set'):
-            out.append({'kind': 'fact_never_set', 'scene': None, 'fact': r['fact'], 'route': None,
-                        'needed_at': sorted(x for x in r['needed_at'] if x), 'assumed_at': sorted(x for x in r['assumed_at'] if x)})
-        assumed = [(r['scene'], r['fact'], r['set_by']) for r in q(conn, '25-assumed-facts')]
-        gates = [(r['scene'], sorted(set(r['facts']))) for r in q(conn, '26-gates')]
-        return out, assumed, gates
-
-    out, assumed, gates = _in_tx(conn, base, pre)
-    never = {f['fact'] for f in out if f['kind'] == 'fact_never_set'}
-    for scene, fact, set_by in assumed:
-        if fact in never:
-            continue  # already reported as never set
-        r = route_without_setters(conn, fact, scene, pre)
-        if r:
-            out.append({'kind': 'fact_skipped', 'scene': scene, 'fact': fact, 'route': r, 'set_by': sorted(set_by)})
-    for scene, facts in gates:
-        for fact in facts:
-            r = route_without_setters(conn, fact, scene, pre)
-            if r:
-                out.append({'kind': 'gate_lock', 'scene': scene, 'fact': fact, 'route': r})
-                break
+def collect(conn) -> list[dict]:
+    """All findings, in a fixed order. Call after play(), inside the same transaction."""
+    out = []
+    for r in q(conn, '20-unreachable'):
+        out.append({'kind': 'unreachable', 'scene': r['scene'], 'fact': None, 'route': None})
+    for r in q(conn, '27-locked-out'):
+        out.append({'kind': 'locked_out', 'scene': r['scene'], 'fact': None, 'route': None, 'needs': r['needs']})
+    for kind, name in (('trap', '21-traps'), ('dead_stop', '22-dead-stops')):
+        for r in q(conn, name):
+            out.append({'kind': kind, 'scene': r['scene'], 'fact': None, 'route': route(conn, r['scene'])})
+    for r in q(conn, '23-broken-links'):
+        out.append({'kind': 'broken_link', 'scene': r['scene'], 'fact': None, 'route': route(conn, r['scene']),
+                    'from': sorted(r['from'])})
+    for r in q(conn, '24-facts-never-set'):
+        out.append({'kind': 'fact_never_set', 'scene': None, 'fact': r['fact'], 'route': None,
+                    'needed_at': sorted(x for x in r['needed_at'] if x), 'assumed_at': sorted(x for x in r['assumed_at'] if x)})
+    for r in q(conn, '25-assumed-facts'):
+        out.append({'kind': 'fact_skipped', 'scene': r['scene'], 'fact': r['fact'],
+                    'route': _route(conn, '37-route-to-state', {'key': r['state']}), 'set_by': sorted(set(r['set_by']))})
+    for r in q(conn, '26-gates'):
+        out.append({'kind': 'gate_lock', 'scene': r['scene'], 'fact': ', '.join(sorted(r['missing'])) or None,
+                    'route': _route(conn, '37-route-to-state', {'key': r['state']})})
     order = {k: i for i, k in enumerate(KINDS)}
     out.sort(key=lambda f: (order[f['kind']], f['scene'] or '', f['fact'] or ''))
     return out
+
+
+def run(conn, pre=None) -> list[dict]:
+    """All findings. `pre` is a list of (query, params) run first inside the same transaction: a what-if."""
+    def go():
+        play(conn)
+        return collect(conn)
+    return _in_tx(conn, go, pre)
 
 
 def summary(findings: list[dict]) -> list[tuple[str, str | None, str | None]]:
@@ -100,9 +124,14 @@ def detail(f: dict) -> str:
     """One plain sentence about a finding."""
     k = f['kind']
     if k == 'unreachable':
-        return 'No route from the start leads here.'
+        return 'No chain of choices from the start leads here.'
+    if k == 'locked_out':
+        needs = f.get('needs') or []
+        if needs:
+            return 'Every way in needs ' + ', '.join('$' + n for n in needs) + ', and no reader can hold it by then.'
+        return 'Every way in comes through scenes no reader can enter.'
     if k == 'trap':
-        return 'A reader can get here, but no way on leads to any ending.'
+        return 'A reader can get here, but on every visit no way on leads to any ending.'
     if k == 'dead_stop':
         return 'No choice here, and it is not an ending: the reader is stuck.'
     if k == 'broken_link':
@@ -111,17 +140,22 @@ def detail(f: dict) -> str:
         where = f.get('needed_at', []) + f.get('assumed_at', [])
         return 'Used at ' + ', '.join(where) + ', but no scene sets it.'
     if k == 'fact_skipped':
-        return ('The text uses $' + f['fact'] + ', but this route never passes ' + ', '.join(f.get('set_by', [])) +
-                ', the only scene that sets it.')
+        return ('The text uses $' + f['fact'] + ', but a reader can arrive here without passing ' +
+                ', '.join(f.get('set_by', [])) + ', the only scene that sets it.')
     if k == 'gate_lock':
-        return 'Every choice here needs ' + f['fact'] + ', and this route never sets it.'
+        return ('A reader can arrive here without ' + ', '.join('$' + x for x in (f['fact'] or '').split(', ') if x) +
+                ', and then every choice is shut.')
     return ''
 
 
-def without_fact(conn, fact: str) -> list[dict]:
-    """What if no scene set this fact: which scenes that use it can still be reached, and by which route?"""
+def routes_to_endings(conn) -> list[dict]:
+    return _in_tx(conn, lambda: (play(conn), q(conn, '40-routes-to-endings'))[1])
+
+
+def route_to(conn, scene: str):
+    """(route, words, facts held on arrival) or None."""
     def go():
-        q(conn, '31-remove-setters', {'fact': fact})
-        rows = q(conn, '33-uses-fact', {'fact': fact})
-        return [{'scene': r['scene'], 'route': route(conn, r['scene'])} for r in rows]
+        play(conn)
+        rows = q(conn, '30-route', {'scene': scene})
+        return rows[0] if rows else None
     return _in_tx(conn, go)

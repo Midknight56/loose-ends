@@ -1,0 +1,29 @@
+:: StoryTitle
+Two doors
+
+:: StoryData
+{"start": "Start"}
+
+:: Start
+<<set $silver to true>>You hold a silver coin.
+[[Go to the hall->Hall]]
+[[Go to the ruby room->Ruby room]]
+<<if $permit>>[[Show your permit->Locked Ending]]<</if>>
+
+:: Ruby room
+<<set $ruby to true>>You pick up a ruby.
+[[Go to the hall->Hall]]
+
+:: Hall
+Two doors, one ruby, one silver.
+<<if $ruby>>[[Ruby door->Ruby Ending]]<</if>>
+<<if $silver>>[[Silver door->Silver Ending]]<</if>>
+
+:: Ruby Ending [ending]
+You leave by the ruby door.
+
+:: Silver Ending [ending]
+You leave by the silver door.
+
+:: Locked Ending [ending]
+You leave with a permit.

@@ -168,6 +168,13 @@ def memory_from_rows(nodes, rels):
     return conn
 
 
+def memory_from_story(story: Story):
+    """A new in-memory store holding one story (for a quick check without writing notes)."""
+    conn = relate.connect(':memory:')
+    write_story(conn, story)
+    return conn
+
+
 def load_memory(path: str):
     """Read any store (notes folder or .rl file) read-only, and give an in-memory copy to work on."""
     if path.endswith('.cypher'):

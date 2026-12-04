@@ -45,15 +45,24 @@ class Mcp:
 
 @pytest.mark.skipif(not RELATE, reason='the relate binary is not on PATH (or RELATE_BIN)')
 def test_agent_questions_over_mcp():
-    m = Mcp(os.path.join(ROOT, 'store', 'harbour.rl'))
+    """Every question in docs/AGENT.md, asked through Relate's own read-only MCP server on the play store."""
+    m = Mcp(os.path.join(ROOT, 'store', 'harbour-play.rl'))
     try:
         tools = [t['name'] for t in m.call('tools/list', {})['tools']]
         assert {'read_cypher', 'get_schema'} <= set(tools)
         assert [r['from'] for r in m.cypher('34-leads-into', {'scene': 'boathouse'})] == ['net-shed', 'slipway']
         assert [r['fact'] for r in m.cypher('35-facts-on-route', {'scene': 'gallery'})] == ['boat_count']
         assert [r['scene'] for r in m.cypher('36-fact-setters', {'fact': 'keeper_name'})] == ['cottage']
+        assert m.cypher('38-arrive-without', {'scene': 'gallery', 'fact': 'keeper_name'})[0]['steps'] == 8
+        route = m.cypher('30-route', {'scene': 'gallery'})[0]
+        assert route['route'][0] == 'dock' and route['route'][-1] == 'gallery' and route['facts'] == ['boat_count']
         assert [r['scene'] for r in m.cypher('20-unreachable')] == ['old-letter', 'smugglers-cove']
-        lengths = sorted(r['scenes'] for r in m.cypher('40-routes-to-endings'))
-        assert len(lengths) == 3 and lengths[0] == 6 and lengths[-1] == 13
+        assert [r['scene'] for r in m.cypher('27-locked-out')] == ['ferry', 'ferry-deck']
+        assert [r['scene'] for r in m.cypher('21-traps')] == ['fog-1', 'fog-2', 'fog-3']
+        assert [(r['scene'], r['missing']) for r in m.cypher('26-gates')] == [('boathouse', ['has_oar'])]
+        assert [(r['scene'], r['fact']) for r in m.cypher('25-assumed-facts')] == [('gallery', 'keeper_name')]
+        ends = {r['ending']: r['route'] for r in m.cypher('40-routes-to-endings')}
+        assert sorted(ends) == ['ending-beacon', 'ending-relit', 'ending-shelter']
+        assert ends['ending-relit'].index('oil-store') < ends['ending-relit'].index('fill-lamp')
     finally:
         m.close()
