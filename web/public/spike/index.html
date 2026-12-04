@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>spike</title></head>
+<body><pre id="out">loading</pre>
+<script type="module">
+const SEED = `CREATE (:Scene {name:'gate', start:true});
+CREATE (:Scene {name:'hall'});
+CREATE (:Scene {name:'end', ending:true});
+CREATE (:Scene {name:'lost'});
+MATCH (a:Scene {name:'gate'}), (b:Scene {name:'hall'}) CREATE (a)-[:LEADS_TO {choice:'in'}]->(b);
+MATCH (a:Scene {name:'hall'}), (b:Scene {name:'end'}) CREATE (a)-[:LEADS_TO {choice:'on'}]->(b);
+MATCH (a:Scene {name:'lost'}), (b:Scene {name:'end'}) CREATE (a)-[:LEADS_TO {choice:'on'}]->(b);
+MATCH (n) RETURN count(n) AS n;
+MATCH (a)-[r]->(b) RETURN count(r) AS r;
+MATCH (n) RETURN 1 AS one LIMIT 1;`;
+let worker, nextId = 0; const pending = new Map();
+function start() {
+  worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+  worker.onmessage = (e) => { const p = pending.get(e.data.id); if (p) { pending.delete(e.data.id); clearTimeout(p.t); p.resolve(e.data.result); } };
+}
+function send(kind, text, ms = 2000) {
+  return new Promise((resolve, reject) => {
+    const id = nextId++;
+    const t = setTimeout(() => { pending.delete(id); worker.terminate(); start(); reject(new Error('timeout')); }, ms);
+    pending.set(id, { resolve, t });
+    worker.postMessage({ id, kind, text });
+  });
+}
+start();
+const log = [];
+const out = document.getElementById('out');
+(async () => {
+  const t0 = performance.now();
+  await send('script', SEED, 20000);
+  log.push('seed ms ' + Math.round(performance.now() - t0));
+  const r = await send('one', "MATCH (s:Scene {start:true})-[:LEADS_TO*0..]->(x) RETURN count(DISTINCT x) AS reach");
+  log.push('reach ' + JSON.stringify(r.rows) + ' err ' + JSON.stringify(r.error ?? null));
+  try { await send('one', "MATCH p = ALL SHORTEST (a)-[:LEADS_TO*]-(b) WITH p UNWIND range(1,100000000) AS i RETURN count(*)", 2000); log.push('heavy answered'); }
+  catch (e) { log.push('heavy ' + e.message); }
+  await send('script', SEED, 20000);
+  const r2 = await send('one', "MATCH (n) RETURN count(n) AS n");
+  log.push('after restart ' + JSON.stringify(r2.rows));
+  out.textContent = log.join('\n');
+  document.body.dataset.done = '1';
+})().catch((e) => { out.textContent = 'ERROR ' + e.message + '\n' + log.join('\n'); document.body.dataset.done = '1'; });
+</script></body></html>

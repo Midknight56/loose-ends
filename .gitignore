@@ -6,3 +6,6 @@ __pycache__/
 node_modules/
 web/dist/
 .env
+spike/out/
+test-results/
+playwright-report/
