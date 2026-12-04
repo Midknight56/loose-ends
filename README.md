@@ -155,7 +155,56 @@ relate query -d store/harbour-play.rl --read-only --mode table < queries/26-gate
 It prints this (exit code 1 means "loose ends found", 0 means "none"):
 
 ```text
-(filled by the README test)
+12 loose ends in 73 scenes
+finding                                        scene or fact   why                                                                                                             proof route
+---------------------------------------------  --------------  --------------------------------------------------------------------------------------------------------------  -----------------------------------------------------------------------------------------------------------
+Unreachable scene                              old-letter      No chain of choices from the start leads here.
+Unreachable scene                              smugglers-cove  No chain of choices from the start leads here.
+Locked out: no reader can enter                ferry           Every way in needs $has_permit, and no reader can hold it by then.
+Locked out: no reader can enter                ferry-deck      Every way in comes through scenes no reader can enter.
+Trap: no way to any ending                     fog-1           A reader can get here, but on every visit no way on leads to any ending.                                        dock > cliff-foot > cliff-path > fog-1
+Trap: no way to any ending                     fog-2           A reader can get here, but on every visit no way on leads to any ending.                                        dock > cliff-foot > cliff-path > fog-1 > fog-2
+Trap: no way to any ending                     fog-3           A reader can get here, but on every visit no way on leads to any ending.                                        dock > cliff-foot > cliff-path > fog-1 > fog-2 > fog-3
+Dead stop: no choice, not an ending            old-pier        No choice here, and it is not an ending: the reader is stuck.                                                   dock > cliff-foot > old-pier
+Broken link: scene never written               fishmonger      Chosen from market, but this scene was never written.                                                           dock > market > fishmonger
+Fact needed but never set                      $has_permit     Used at ferry-office, but no scene sets it.
+Fact used, but a reader can arrive without it  gallery         The text uses $keeper_name, but a reader can arrive here without passing cottage, the only scene that sets it.  dock > cliff-foot > cliff-path > cliff-top > lighthouse-door > lighthouse-hall > stairs > landing > gallery
+Gate locks the reader in                       boathouse       A reader can arrive here without $has_oar, and then every choice is shut.                                       dock > slipway > boathouse
+exit code 1
+0 loose ends in 73 scenes
+exit code 0
+ending          scenes  words  shortest playable route
+--------------  ------  -----  ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ending-beacon   8       228    dock > cliff-foot > cliff-path > cliff-top > beacon-hill > gather-wood > build-fire > ending-beacon
+ending-relit    14      356    dock > cliff-foot > cliff-path > cliff-top > lighthouse-door > lighthouse-hall > oil-store > stairs > landing > gallery > lamp-room > fill-lamp > light-wick > ending-relit
+ending-shelter  6       180    dock > market > square > town-hall > storm-cellar > ending-shelter
+dock > cliff-foot > cliff-path > cliff-top > lighthouse-door > lighthouse-hall > stairs > landing > gallery  (240 words; facts held on arrival: $boat_count)
+if no scene set $boat_count: 1 new loose end (the store is not changed)
+finding                    scene or fact  proof route
+-------------------------  -------------  -----------
+Fact needed but never set  $boat_count
+exit code 1
+Two keys: 5 scenes, 7 choices, 2 facts, start "Start"
+every macro and branch was read
+wrote store/my-story
+1 loose end in 5 scenes
+finding                   scene or fact  why                                                                               proof route
+------------------------  -------------  --------------------------------------------------------------------------------  ------------
+Gate locks the reader in  Room           A reader can arrive here without $bread or $iron, and then every choice is shut.  Start > Room
+exit code 1
+Relate v1.5.0
+License: Apache 2.0 (binary)
++------------------+
+| scene            |
++------------------+
+| "old-letter"     |
+| "smugglers-cove" |
++------------------+
++-------------+-------------------------+-------------+
+| scene       | state                   | missing     |
++-------------+-------------------------+-------------+
+| "boathouse" | "boathouse|boat_count," | ["has_oar"] |
++-------------+-------------------------+-------------+
 ```
 
 **PowerShell** (Windows; no activation is needed, every line calls the virtual environment's own Python). It prints
