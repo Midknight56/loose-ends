@@ -7,6 +7,8 @@ import os
 import shutil
 import subprocess
 import sys
+import tarfile
+import io
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,6 +24,11 @@ def main(push=True):
     head = git('rev-parse', '--short', 'HEAD')
     tmp = tempfile.mkdtemp(prefix='loose-ends-pages-')
     work = os.path.join(tmp, 'site')
+    # The committed files of HEAD, not the working copy: same bytes and line endings as the repo.
+    src_root = os.path.join(tmp, 'src')
+    tar = subprocess.run(['git', 'archive', 'HEAD', 'web/public'], cwd=ROOT, check=True, capture_output=True).stdout
+    tarfile.open(fileobj=io.BytesIO(tar)).extractall(src_root, filter='data')
+    src = os.path.join(src_root, 'web', 'public')
     try:
         has_branch = subprocess.run(['git', 'rev-parse', '--verify', '--quiet', 'refs/heads/gh-pages'], cwd=ROOT).returncode == 0
         if has_branch:
@@ -34,10 +41,10 @@ def main(push=True):
                 continue
             p = os.path.join(work, name)
             shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
-        for name in os.listdir(SRC):
+        for name in os.listdir(src):
             if name in SKIP:
                 continue
-            s = os.path.join(SRC, name)
+            s = os.path.join(src, name)
             (shutil.copytree if os.path.isdir(s) else shutil.copyfile)(s, os.path.join(work, name))
         open(os.path.join(work, '.nojekyll'), 'w').close()
         git('add', '-A', '.', cwd=work)  # this folder holds only the site, made just now
